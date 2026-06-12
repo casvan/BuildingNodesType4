@@ -210,6 +210,7 @@ class Roof:
         if self.roof_type == 'FLAT':
             self._build_flat_structure(roof_bm, base, face_map, face_groups, build)
         else:
+            self._merge_coplanar_slopes(roof_bm, base, face_map, vert_map, face_groups)
             self._build_sloped_structure(base, vert_map, face_map, face_groups, build)
             self._place_surface_panels(base, build, vert_map)
 
@@ -1350,11 +1351,6 @@ class Geometry:
                         edge_types[e] = 'SIDE'
                 elif len(roof_faces_on_edge) == 2:
                     if is_horizontal:
-                        # Interior horizontal edges between slope faces
-                        # are not ridges — skip them to avoid misclassification
-                        face_types_on_edge = [roof_area.face_types.get(rf) for rf in roof_faces_on_edge]
-                        if all(ft == 'SLOPE' for ft in face_types_on_edge):
-                            continue
                         edge_types[e] = 'TOP'
                     else:
                         edge_types[e] = 'SIDE'
