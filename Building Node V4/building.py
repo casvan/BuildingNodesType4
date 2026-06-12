@@ -764,15 +764,7 @@ class Building:
             if self._is_bottom_face(f):
                 continue
             if self._is_vertical_face(f) and len(f.verts) > 3:
-                # Gable walls touch slope/top faces on ≥2 edges;
-                # regular walls only touch on ≤1 (their top edge).
-                roof_edge_count = 0
-                for e in f.edges:
-                    for nf in e.link_faces:
-                        if nf != f and not self._is_vertical_face(nf) and not self._is_bottom_face(nf):
-                            roof_edge_count += 1
-                            break
-                if roof_edge_count < 2:
+                if not self._is_gable_wall(f):
                     continue  # vertical quad/ngon → building wall, skip
             result.append(f)
         return result
@@ -784,6 +776,18 @@ class Building:
     @staticmethod
     def _is_bottom_face(face):
         return isclose(face.normal.dot(Vector((0, 0, -1))), 1, abs_tol=0.05)
+
+    def _is_gable_wall(self, face):
+        """Check if a vertical face is a gable wall (≥2 edges touch slope/top)."""
+        if not self._is_vertical_face(face):
+            return False
+        roof_edge_count = 0
+        for e in face.edges:
+            for nf in e.link_faces:
+                if nf != face and not self._is_vertical_face(nf) and not self._is_bottom_face(nf):
+                    roof_edge_count += 1
+                    break
+        return roof_edge_count >= 2
 
     @property
     def roof_areas(self):
@@ -804,7 +808,9 @@ class Building:
             if face in visited:
                 continue
             is_vertical = isclose(face.normal.dot(Vector((0, 0, 1))), 0, abs_tol=0.1)
-            is_valid = is_vertical and len(face.verts) > 3 and not isclose(face.calc_area(), 0, abs_tol=0.1)
+            is_valid = (is_vertical and len(face.verts) > 3
+                        and not self._is_gable_wall(face)
+                        and not isclose(face.calc_area(), 0, abs_tol=0.1))
             if is_valid:
 
                 facade_grid = Geometry.connected_coplanar_faces(face, crease_lay)
