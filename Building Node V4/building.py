@@ -328,13 +328,24 @@ class Roof:
         if len(bm_slope) < 2:
             return
 
-        # Collect interior edges between two slope faces
+        # Collect interior edges between two slope faces.
+        # Exclude edges adjacent to gable faces to avoid corrupting
+        # the gable geometry during the dissolve operation.
+        gable_bm_faces = set()
+        for orig_f, ft in roof_area.face_types.items():
+            if ft == 'GABLE_WALL' and orig_f in face_map:
+                gable_bm_faces.add(face_map[orig_f])
+        gable_bm_verts = {v for bmf in gable_bm_faces for v in bmf.verts} if gable_bm_faces else set()
+
         dissolve_edges = set()
         for bm_face in bm_slope.values():
             for bm_edge in bm_face.edges:
                 linked_slope = [f for f in bm_edge.link_faces
                                 if f in bm_slope.values()]
                 if len(linked_slope) == 2:
+                    # Skip if edge touches a gable vertex
+                    if gable_bm_verts and (bm_edge.verts[0] in gable_bm_verts or bm_edge.verts[1] in gable_bm_verts):
+                        continue
                     f0, f1 = linked_slope
                     if abs(f0.normal.dot(f1.normal)) > 0.98:
                         dissolve_edges.add(bm_edge)
@@ -1351,6 +1362,14 @@ class Geometry:
                         edge_types[e] = 'SIDE'
                 elif len(roof_faces_on_edge) == 2:
                     if is_horizontal:
+                        # Interior horizontal edges between slope faces are only
+                        # considered ridges (TOP) if at the actual roof peak.
+                        # Lower horizontal edges between tessellation faces
+                        # are NOT ridges and should be skipped.
+                        face_types_on_edge = [roof_area.face_types.get(rf) for rf in roof_faces_on_edge]
+                        if all(ft == 'SLOPE' for ft in face_types_on_edge):
+                            if mid_z < roof_max_z - 0.01:
+                                continue
                         edge_types[e] = 'TOP'
                     else:
                         edge_types[e] = 'SIDE'
