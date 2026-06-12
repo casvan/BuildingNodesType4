@@ -756,19 +756,23 @@ class Building:
         
         Vertical faces with 4+ vertices were historically excluded as
         building walls, but gable walls on tessellated slopes can also
-        have 4+ vertices.  We include vertical faces if they share an
-        edge with a slope/top face (i.e. they are gable walls)."""
+        have 4+ vertices.  We include vertical faces that share ≥2
+        edges with slope/top faces — gable walls touch the roof on
+        multiple edges, while regular walls touch only on their top edge."""
         result = []
         for f in self._base_bm.faces:
             if self._is_bottom_face(f):
                 continue
             if self._is_vertical_face(f) and len(f.verts) > 3:
-                # Check adjacency: gable walls connect to sloped/top faces
-                links_roof = any(
-                    not self._is_vertical_face(nf) and not self._is_bottom_face(nf)
-                    for e in f.edges for nf in e.link_faces if nf != f
-                )
-                if not links_roof:
+                # Gable walls touch slope/top faces on ≥2 edges;
+                # regular walls only touch on ≤1 (their top edge).
+                roof_edge_count = 0
+                for e in f.edges:
+                    for nf in e.link_faces:
+                        if nf != f and not self._is_vertical_face(nf) and not self._is_bottom_face(nf):
+                            roof_edge_count += 1
+                            break
+                if roof_edge_count < 2:
                     continue  # vertical quad/ngon → building wall, skip
             result.append(f)
         return result
