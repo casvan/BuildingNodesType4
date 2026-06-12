@@ -752,9 +752,26 @@ class Building:
 
     @property
     def roof_faces(self):
-        return [f for f in self._base_bm.faces
-                if not self._is_bottom_face(f)
-                and not (self._is_vertical_face(f) and len(f.verts) > 3)]
+        """Return all faces that belong to the roof area.
+        
+        Vertical faces with 4+ vertices were historically excluded as
+        building walls, but gable walls on tessellated slopes can also
+        have 4+ vertices.  We include vertical faces if they share an
+        edge with a slope/top face (i.e. they are gable walls)."""
+        result = []
+        for f in self._base_bm.faces:
+            if self._is_bottom_face(f):
+                continue
+            if self._is_vertical_face(f) and len(f.verts) > 3:
+                # Check adjacency: gable walls connect to sloped/top faces
+                links_roof = any(
+                    not self._is_vertical_face(nf) and not self._is_bottom_face(nf)
+                    for e in f.edges for nf in e.link_faces if nf != f
+                )
+                if not links_roof:
+                    continue  # vertical quad/ngon → building wall, skip
+            result.append(f)
+        return result
 
     @staticmethod
     def _is_vertical_face(face):
