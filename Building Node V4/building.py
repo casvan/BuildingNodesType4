@@ -210,6 +210,7 @@ class Roof:
         if self.roof_type == 'FLAT':
             self._build_flat_structure(roof_bm, base, face_map, face_groups, build)
         else:
+            self._merge_coplanar_slopes(roof_bm, base, face_map, vert_map, face_groups)
             self._build_sloped_structure(base, vert_map, face_map, face_groups, build)
             self._place_surface_panels(base, build, vert_map)
 
@@ -256,7 +257,26 @@ class Roof:
                 if v not in vert_map:
                     vert_map[v] = roof_bm.verts.new(v.co)
                 new_verts.append(vert_map[v])
-            face_map[f] = roof_bm.faces.new(new_verts)
+            try:
+                face_map[f] = roof_bm.faces.new(new_verts)
+            except (ValueError, TypeError):
+                # ngon or degenerate face: triangulate into smaller faces
+                tmp_bm = bmesh.new()
+                tmp_verts = [tmp_bm.verts.new(v.co) for v in f.verts]
+                try:
+                    tmp_face = tmp_bm.faces.new(tmp_verts)
+                except (ValueError, TypeError):
+                    tmp_bm.free()
+                    continue
+                ret = bmesh.ops.triangulate(tmp_bm, faces=[tmp_face])
+                for tri in ret['faces']:
+                    tri_verts = [roof_bm.verts.new(v.co) for v in tri.verts]
+                    try:
+                        fm = roof_bm.faces.new(tri_verts)
+                        face_map[f] = fm
+                    except (ValueError, TypeError):
+                        pass
+                tmp_bm.free()
         return vert_map, face_map
 
     def _build_flat_structure(self, bm, roof_area, face_map, face_groups, build):
@@ -288,6 +308,63 @@ class Roof:
                 self._build_mesh_parapet(bm, bm_face, face_groups)
             else:
                 face_groups['top'].append(bm_face)
+
+    @staticmethod
+    def _merge_coplanar_slopes(roof_bm, roof_area, face_map, vert_map, face_groups):
+        """Dissolve interior edges between coplanar slope faces.
+        
+        When a sloped roof surface is tessellated into many small faces
+        (e.g. curved or subdivided geometry), this merges adjacent faces
+        with similar normals back into larger polygons.  This eliminates
+        interior edges that would otherwise be misclassified as TOP/SIDE
+        in classify_roof_edges.
+        """
+        slope_faces = [f for f, ft in roof_area.face_types.items() if ft == 'SLOPE']
+        if len(slope_faces) < 2:
+            return
+
+        # Build edge-adjacency between slope faces in the copied bmesh
+        bm_slope = {f: face_map[f] for f in slope_faces if f in face_map}
+        if len(bm_slope) < 2:
+            return
+
+        # Collect interior edges between two slope faces
+        dissolve_edges = set()
+        for bm_face in bm_slope.values():
+            for bm_edge in bm_face.edges:
+                linked_slope = [f for f in bm_edge.link_faces
+                                if f in bm_slope.values()]
+                if len(linked_slope) == 2:
+                    f0, f1 = linked_slope
+                    if abs(f0.normal.dot(f1.normal)) > 0.98:
+                        dissolve_edges.add(bm_edge)
+
+        if dissolve_edges:
+            try:
+                bmesh.ops.dissolve_edges(
+                    roof_bm, edges=list(dissolve_edges),
+                    use_verts=True, use_face_split=False)
+            except Exception:
+                pass
+
+        # Rebuild face_map entries that were dissolved into larger faces
+        for orig_f, bm_f in list(bm_slope.items()):
+            if not bm_f.is_valid:
+                # Find the merged parent face
+                merged = None
+                for bm_f2 in roof_bm.faces:
+                    if bm_f2 not in bm_slope.values() and bm_f2 not in face_map.values():
+                        if bm_f2.normal.dot(orig_f.normal) > 0.98:
+                            merged = bm_f2
+                            break
+                    if bm_f2 in bm_slope.values() and bm_f2.is_valid:
+                        merged = bm_f2  # keep the valid remaining face
+                if merged is not None:
+                    face_map[orig_f] = merged
+
+        # Reclassify roof faces after merging
+        Geometry.classify_roof_faces(roof_area)
+        Geometry.classify_roof_edges(roof_area)
 
     def _build_sloped_structure(self, roof_area, vert_map, face_map, face_groups, build):
         import math
@@ -408,134 +485,179 @@ class Roof:
                 for v0, v1 in bottom_bm_edges:
                     adj[v0].append(v1)
                     adj[v1].append(v0)
-                ordered = []
-                cur = next(iter(bottom_verts))
-                prev = None
-                while True:
-                    ordered.append(cur)
-                    nbrs = adj[cur]
-                    nxt = nbrs[0] if nbrs[0] != prev else nbrs[1] if len(nbrs) > 1 else None
-                    if nxt is None or nxt == ordered[0]:
-                        break
-                    prev, cur = cur, nxt
-                try:
-                    bottom_face = build.roof_bm.faces.new(ordered)
-                    face_groups['bottom'].append(bottom_face)
-                except ValueError:
-                    pass
+                # Multi-component BFS walk — handles disconnected bottom boundaries
+                # that occur with tessellated/curved slope surfaces
+                visited = set()
+                for start in bottom_verts:
+                    if start in visited:
+                        continue
+                    # Walk a single connected component
+                    ordered = []
+                    cur = start
+                    prev = None
+                    while True:
+                        if cur in visited:
+                            break
+                        visited.add(cur)
+                        ordered.append(cur)
+                        nbrs = [n for n in adj[cur] if n != prev]
+                        if not nbrs:
+                            break
+                        nxt = nbrs[0]
+                        if nxt == start:
+                            break  # closed loop
+                        prev, cur = cur, nxt
+                    # Try to close the loop with the last vertex
+                    if len(ordered) >= 3:
+                        # Try to create a face spanning this component
+                        try:
+                            bottom_face = build.roof_bm.faces.new(ordered)
+                            face_groups['bottom'].append(bottom_face)
+                        except (ValueError, TypeError):
+                            pass
+                    # Continue to next component
 
     def _place_surface_panels(self, roof_area, build, vert_map=None):
         if self.courses_stack is None:
             return
-        for f, ftype in roof_area.face_types.items():
-            if ftype != 'SLOPE':
-                continue
-            n = f.normal
-            up = Vector((0, 0, 1))
-            u_dir = n.cross(up).normalized()
-            v_dir = n.cross(u_dir).normalized()
+
+        # Collect all SLOPE faces as a connected surface group
+        slope_faces = [(f, ftype) for f, ftype in roof_area.face_types.items()
+                       if ftype == 'SLOPE']
+        if not slope_faces:
+            return
+
+        # Compute dominant normal (average of all slope face normals)
+        avg_normal = Vector((0, 0, 0))
+        for f, _ in slope_faces:
+            avg_normal += f.normal
+        if avg_normal.length < 0.001:
+            return
+        avg_normal.normalize()
+
+        up = Vector((0, 0, 1))
+        u_dir = avg_normal.cross(up).normalized()
+        v_dir = avg_normal.cross(u_dir).normalized()
+        # Project ALL slope vertices onto a unified UV plane
+        all_v_vals = []
+        top_uv_pts = []
+        bottom_uv_pts = []
+        seen_verts = set()
+
+        for f, _ in slope_faces:
             src_verts = [vert_map.get(v, v) for v in f.verts] if vert_map else list(f.verts)
-            if vert_map:
-                v0, v1, v2 = src_verts[0].co, src_verts[1].co, src_verts[2].co
-                actual_n = (v1 - v0).cross(v2 - v0)
-                if actual_n.length > 0.001:
-                    actual_n.normalize()
-                    if actual_n.dot(n) > 0:
-                        n = actual_n
-                    u_dir = n.cross(up).normalized()
-                    v_dir = n.cross(u_dir).normalized()
-            p0 = src_verts[0].co
-            d = -n.dot(p0)
-
-            proj = [(v.co.dot(u_dir), v.co.dot(v_dir)) for v in src_verts]
-            v_vals = [p[1] for p in proj]
-            v_min = min(v_vals)
-            v_max = max(v_vals)
-            v_range = v_max - v_min
-            max_height = getattr(self.courses_stack, '_max_height', 0.0)
-            if max_height > 0.001:
-                v_range = min(v_range, max_height)
-
-            bottom_us = [p[0] for p in proj if abs(p[1] - v_min) < 0.001]
-            top_us = [p[0] for p in proj if abs(p[1] - v_max) < 0.001]
-            u_min_b = min(bottom_us) if bottom_us else min(p[0] for p in proj)
-            u_max_b = max(bottom_us) if bottom_us else max(p[0] for p in proj)
-            u_min_t = min(top_us) if top_us else min(p[0] for p in proj)
-            u_max_t = max(top_us) if top_us else max(p[0] for p in proj)
-
-            first_courses = getattr(self.courses_stack, '_first_courses', [])
-            fill_fn = getattr(self.courses_stack, '_fill_fn', None)
-            last_courses = getattr(self.courses_stack, '_last_courses', [])
-            match_mode = getattr(self.courses_stack, '_match_mode', 'NONE')
-
-            if not first_courses and not fill_fn and not last_courses:
-                return
-
-            def _prep_course(course):
-                if course.height < 0.001 and course.fill_fn:
-                    roof_area.cur_panel_ind = 0
-                    sample = course.fill_fn(roof_area)
-                    if sample:
-                        course.height = sample.size.y
-                return course.stack_size > 0.001
-
-            course_stack: ShapesStack[Course] = ShapesStack(v_range)
-            for c in first_courses:
-                if _prep_course(c):
-                    course_stack.append(c, throw_error=False)
-                if course_stack.is_full:
-                    break
-
-            if not course_stack.is_full and fill_fn:
-                iter_funcs = {'NONE': iter, 'REPEAT': lambda a: chain(a, repeat(a[-1], 1000)), 'CYCLE': cycle}
-                for _ in range(10000):
-                    fill_input = fill_fn(roof_area)
-                    if not fill_input:
-                        break
-                    fill_courses = list(fill_input._shapes)
-                    if not fill_courses:
-                        break
-                    added = 0
-                    for course in iter_funcs[match_mode](fill_courses):
-                        if _prep_course(course):
-                            course_stack.append(course, throw_error=False)
-                            added += 1
-                        if course_stack.is_full:
-                            break
-                    if added == 0 or course_stack.is_full:
-                        break
-
-            for c in last_courses:
-                if course_stack.is_full:
-                    break
-                if _prep_course(c):
-                    course_stack.append(c, throw_error=False)
-
-            if not course_stack:
-                return
-
-            if course_stack.is_full:
-                course_stack.fit_scale()
-
-            z_shift = 0.0
-            course_ind = 0
-
-            for course in course_stack._shapes:
-                roof_area.cur_course_ind = course_ind
-                course_ind += 1
-                size = course.stack_size
-                z_shift += size / 2
-                v_pos = v_min + z_shift
-                t = z_shift / v_range if v_range > 0.001 else 0
-                u_min_cur = u_min_b + (u_min_t - u_min_b) * t
-                u_max_cur = u_max_b + (u_max_t - u_max_b) * t
-                u_span_cur = u_max_cur - u_min_cur
-                if u_span_cur < 0.001:
-                    z_shift += size / 2
+            for sv in src_verts:
+                v_key = id(sv)
+                if v_key in seen_verts:
                     continue
-                pos = u_min_cur * u_dir + v_pos * v_dir - d * n
-                course.do_instance(build, pos, u_dir, n, u_span_cur, roof_area)
+                seen_verts.add(v_key)
+                uv = (sv.co.dot(u_dir), sv.co.dot(v_dir))
+                all_v_vals.append(uv[1])
+                if sv.co.z >= max(v.co.z for v in src_verts) - 0.001:
+                    top_uv_pts.append(uv)
+                if sv.co.z <= min(v.co.z for v in src_verts) + 0.001:
+                    bottom_uv_pts.append(uv)
+
+        if not all_v_vals:
+            return
+        v_min = min(all_v_vals)
+        v_max = max(all_v_vals)
+        v_range = v_max - v_min
+        if v_range < 0.001:
+            return
+
+        max_height = getattr(self.courses_stack, '_max_height', 0.0)
+        if max_height > 0.001:
+            v_range = min(v_range, max_height)
+
+        bottom_us = [pt[0] for pt in bottom_uv_pts] if bottom_uv_pts else [pt[0] for pt in top_uv_pts]
+        top_us = [pt[0] for pt in top_uv_pts] if top_uv_pts else [pt[0] for pt in bottom_uv_pts]
+        u_min_b = min(bottom_us) if bottom_us else 0
+        u_max_b = max(bottom_us) if bottom_us else 0
+        u_min_t = min(top_us) if top_us else 0
+        u_max_t = max(top_us) if top_us else 0
+
+        # Use the representative face for plane offset
+        n = avg_normal
+        rep_f, _ = slope_faces[0]
+        p0 = (vert_map.get(rep_f.verts[0], rep_f.verts[0]) if vert_map else rep_f.verts[0]).co
+        d = -n.dot(p0)
+
+        first_courses = getattr(self.courses_stack, '_first_courses', [])
+        fill_fn = getattr(self.courses_stack, '_fill_fn', None)
+        last_courses = getattr(self.courses_stack, '_last_courses', [])
+        match_mode = getattr(self.courses_stack, '_match_mode', 'NONE')
+
+        if not first_courses and not fill_fn and not last_courses:
+            return
+
+        def _prep_course(course):
+            if course.height < 0.001 and course.fill_fn:
+                roof_area.cur_panel_ind = 0
+                sample = course.fill_fn(roof_area)
+                if sample:
+                    course.height = sample.size.y
+            return course.stack_size > 0.001
+
+        course_stack: ShapesStack[Course] = ShapesStack(v_range)
+        for c in first_courses:
+            if _prep_course(c):
+                course_stack.append(c, throw_error=False)
+            if course_stack.is_full:
+                break
+
+        if not course_stack.is_full and fill_fn:
+            from itertools import chain, repeat, cycle
+            iter_funcs = {'NONE': iter, 'REPEAT': lambda a: chain(a, repeat(a[-1], 1000)), 'CYCLE': cycle}
+            for _ in range(10000):
+                fill_input = fill_fn(roof_area)
+                if not fill_input:
+                    break
+                fill_courses = list(fill_input._shapes)
+                if not fill_courses:
+                    break
+                added = 0
+                for course in iter_funcs[match_mode](fill_courses):
+                    if _prep_course(course):
+                        course_stack.append(course, throw_error=False)
+                        added += 1
+                    if course_stack.is_full:
+                        break
+                if added == 0 or course_stack.is_full:
+                    break
+
+        for c in last_courses:
+            if course_stack.is_full:
+                break
+            if _prep_course(c):
+                course_stack.append(course, throw_error=False)
+
+        if not course_stack:
+            return
+
+        if course_stack.is_full:
+            course_stack.fit_scale()
+
+        z_shift = 0.0
+        course_ind = 0
+
+        for course in course_stack._shapes:
+            roof_area.cur_course_ind = course_ind
+            course_ind += 1
+            size = course.stack_size
+            z_shift += size / 2
+            v_pos = v_min + z_shift
+            t = z_shift / v_range if v_range > 0.001 else 0
+            u_min_cur = u_min_b + (u_min_t - u_min_b) * t
+            u_max_cur = u_max_b + (u_max_t - u_max_b) * t
+            u_span_cur = u_max_cur - u_min_cur
+            if u_span_cur < 0.001:
                 z_shift += size / 2
+                continue
+            pos = u_min_cur * u_dir + v_pos * v_dir - d * n
+            course.do_instance(build, pos, u_dir, n, u_span_cur, roof_area)
+            z_shift += size / 2
+
 
     def _build_mesh_parapet(self, bm, face, face_groups):
         loops = list(face.loops)
