@@ -343,22 +343,32 @@ class Roof:
             try:
                 bmesh.ops.dissolve_edges(
                     roof_bm, edges=list(dissolve_edges),
-                    use_verts=True, use_face_split=False)
+                    use_verts=False, use_face_split=False)
+                roof_bm.faces.ensure_lookup_table()
+                roof_bm.verts.ensure_lookup_table()
             except Exception:
                 pass
 
         # Rebuild face_map entries that were dissolved into larger faces
+        # Determine remaining valid faces and new merged faces
+        valid_bm_faces = {f for f in bm_slope.values() if f.is_valid}
         for orig_f, bm_f in list(bm_slope.items()):
             if not bm_f.is_valid:
-                # Find the merged parent face
+                # Find the merged parent face (new face not previously mapped)
                 merged = None
                 for bm_f2 in roof_bm.faces:
                     if bm_f2 not in bm_slope.values() and bm_f2 not in face_map.values():
-                        if bm_f2.normal.dot(orig_f.normal) > 0.98:
-                            merged = bm_f2
-                            break
-                    if bm_f2 in bm_slope.values() and bm_f2.is_valid:
-                        merged = bm_f2  # keep the valid remaining face
+                        if getattr(bm_f2, 'normal', None) is not None:
+                            if bm_f2.normal.dot(orig_f.normal) > 0.98:
+                                merged = bm_f2
+                                break
+                if merged is None and valid_bm_faces:
+                    # Fallback: use any valid remaining face with matching normal
+                    for bm_f2 in valid_bm_faces:
+                        if getattr(bm_f2, 'normal', None) is not None:
+                            if bm_f2.normal.dot(orig_f.normal) > 0.98:
+                                merged = bm_f2
+                                break
                 if merged is not None:
                     face_map[orig_f] = merged
 
