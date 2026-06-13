@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Building Nodes V4 — Documentation</title>
+<style>
+  :root {
+    --bg: #1e1e1e;
+    --bg-panel: #252526;
+    --bg-hover: #2d2d2d;
+    --text: #d4d4d4;
+    --text-muted: #999;
+    --accent: #e0a040;
+    --accent2: #569cd6;
+    --border: #3c3c3c;
+    --code-bg: #333;
+    --danger: #f44747;
+    --success: #6a9955;
+    --warn: #e0a040;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* Sidebar */
+  nav {
+    width: 280px;
+    min-width: 280px;
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    padding: 2rem 1rem;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  nav h1 {
+    font-size: 1.1rem;
+    color: var(--accent);
+    margin-bottom: 1.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  nav a {
+    display: block;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 0.3rem 0;
+    font-size: 0.9rem;
+    transition: color 0.15s;
+  }
+  nav a:hover, nav a.active { color: var(--text); }
+  nav .toc-l2 { padding-left: 1.2rem; font-size: 0.85rem; }
+  nav .toc-l3 { padding-left: 2.4rem; font-size: 0.8rem; }
+
+  /* Main */
+  main {
+    flex: 1;
+    padding: 2rem 3rem;
+    max-width: 900px;
+  }
+  h2 {
+    font-size: 1.6rem;
+    color: var(--accent);
+    margin: 2.5rem 0 1rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.2rem;
+    color: var(--accent2);
+    margin: 1.8rem 0 0.6rem;
+  }
+  h4 {
+    font-size: 1rem;
+    margin: 1.2rem 0 0.4rem;
+    color: var(--text);
+  }
+  p { margin-bottom: 0.8rem; }
+  a { color: var(--accent2); }
+
+  code {
+    background: var(--code-bg);
+    padding: 0.15em 0.4em;
+    border-radius: 3px;
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 0.88em;
+  }
+  pre {
+    background: var(--code-bg);
+    padding: 1rem;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin-bottom: 1rem;
+    font-size: 0.85em;
+    border: 1px solid var(--border);
+  }
+  pre code { background: none; padding: 0; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1.2rem;
+    font-size: 0.9rem;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 0.5rem 0.7rem;
+    text-align: left;
+  }
+  th { background: var(--bg-panel); color: var(--accent); }
+  tr:hover { background: var(--bg-hover); }
+
+  .note, .warning, .tip {
+    padding: 0.8rem 1rem;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+  }
+  .note { background: rgba(86,156,214,0.1); border-left: 3px solid var(--accent2); }
+  .warning { background: rgba(224,160,64,0.1); border-left: 3px solid var(--warn); }
+  .tip { background: rgba(106,153,85,0.1); border-left: 3px solid var(--success); }
+
+  .node-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    margin-bottom: 1.2rem;
+  }
+  .node-card h4 { margin-top: 0; }
+  .node-card .cat {
+    display: inline-block;
+    font-size: 0.75rem;
+    padding: 0.1em 0.6em;
+    border-radius: 10px;
+    color: #fff;
+    margin-right: 0.5rem;
+    vertical-align: middle;
+  }
+  .sock-circle { color: #9cdcfe; font-weight: 600; }
+  .sock-diamond { color: #c8c8c8; font-style: italic; }
+
+  .v4-badge {
+    display: inline-block;
+    background: var(--accent);
+    color: #1e1e1e;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.15em 0.5em;
+    border-radius: 3px;
+    margin-left: 0.4rem;
+    vertical-align: middle;
+  }
+
+  @media (max-width: 768px) {
+    body { flex-direction: column; }
+    nav { width: 100%; height: auto; position: relative; border-right: none; border-bottom: 1px solid var(--border); }
+    main { padding: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <h1>Building Nodes V4</h1>
+  <a href="#welcome">Welcome</a>
+  <a href="#features">V4 New Features</a>
+  <a href="#installation">Installation</a>
+  <a href="#quick-start">Quick Start</a>
+  <a href="#user-interface">User Interface</a>
+  <a class="toc-l2" href="#building-properties">Building Properties</a>
+  <a class="toc-l2" href="#panel-properties">Panel Properties</a>
+  <a class="toc-l2" href="#tree-editor">Tree Editor</a>
+  <a href="#data-structure">Data Structure</a>
+  <a class="toc-l2" href="#base-geometry">Base Geometry</a>
+  <a class="toc-l2" href="#facade">Facade</a>
+  <a class="toc-l2" href="#floor">Floor</a>
+  <a class="toc-l2" href="#panel">Panel</a>
+  <a class="toc-l2" href="#fields">Fields</a>
+  <a href="#nodes">Nodes Reference</a>
+  <a class="toc-l2" href="#cat-building">Building</a>
+  <a class="toc-l3" href="#node-building-style">Building Style</a>
+  <a class="toc-l2" href="#cat-facade">Facade</a>
+  <a class="toc-l3" href="#node-facade">Facade</a>
+  <a class="toc-l3" href="#node-facade-attrs">Facade Attributes</a>
+  <a class="toc-l3" href="#node-join-facades">Join Facades</a>
+  <a class="toc-l2" href="#cat-floor">Floor</a>
+  <a class="toc-l3" href="#node-floor">Floor</a>
+  <a class="toc-l3" href="#node-floor-attrs">Floor Attributes</a>
+  <a class="toc-l3" href="#node-join-floors">Join Floors</a>
+  <a class="toc-l2" href="#cat-panel">Panel</a>
+  <a class="toc-l3" href="#node-panel">Panel</a>
+  <a class="toc-l3" href="#node-empty-panel">Empty Panel</a>
+  <a class="toc-l3" href="#node-panel-attrs">Panel Attributes</a>
+  <a class="toc-l3" href="#node-panel-randomize">Panel Randomize</a>
+  <a class="toc-l3" href="#node-mirror-panel">Mirror Panel</a>
+  <a class="toc-l3" href="#node-join-panels">Join Panels</a>
+  <a class="toc-l2" href="#cat-roof">Roof</a>
+  <a class="toc-l3" href="#node-roof">Roof</a>
+  <a class="toc-l3" href="#node-roof-material">Roof Material</a>
+  <a class="toc-l3" href="#node-roof-attrs">Roof Attributes</a>
+  <a class="toc-l2" href="#cat-slope">Slope</a>
+  <a class="toc-l3" href="#node-roof-slope">Roof Slope</a>
+  <a class="toc-l3" href="#node-roof-course">Course</a>
+  <a class="toc-l3" href="#node-join-courses">Join Courses</a>
+  <a class="toc-l3" href="#node-slope-attrs">Slope Attributes</a>
+  <a class="toc-l3" href="#node-course-attrs">Course Attributes</a>
+  <a class="toc-l2" href="#cat-edge">Edge</a>
+  <a class="toc-l3" href="#node-roof-edge">Roof Edge</a>
+  <a class="toc-l3" href="#node-join-edge">Join Edge</a>
+  <a class="toc-l3" href="#node-edge-attrs">Edge Attributes</a>
+  <a class="toc-l2" href="#cat-utils">Utils</a>
+  <a class="toc-l3" href="#node-math">Math</a>
+  <a class="toc-l3" href="#node-boolean">Boolean Math</a>
+  <a class="toc-l3" href="#node-comparison">Comparison Math</a>
+  <a class="toc-l3" href="#node-integer">Integer</a>
+  <a class="toc-l3" href="#node-float">Float</a>
+  <a class="toc-l3" href="#node-material-node">Material</a>
+  <a class="toc-l3" href="#node-select-input">Select Input</a>
+  <a href="#release-notes">Release Notes</a>
+</nav>
+
+<main>
+
+<h2 id="welcome">Welcome to Building Nodes V4</h2>
+
+<p>
+  <strong>Building Nodes</strong> is a Blender addon for <strong>procedural generation of buildings</strong>.
+  It works similarly to panel housing construction — define reusable panels, arrange them into floors and facades with node-based rules, and apply to base geometry. The addon replaces the base mesh with procedurally generated building geometry, including full roof support.
+</p>
+
+<p>Original addon by <em>Soluyanov Sergey (Durman)</em>. V4 modified and enhanced by <em>Azen</em>.</p>
+
+<h3>How It Works</h3>
+<ol>
+  <li><strong>Create Panels</strong> — Model 2D panel objects with standard Blender tools.</li>
+  <li><strong>Build a Style</strong> — Use the <em>Building Style</em> node tree editor to define facades, floors, roof, and distribution rules.</li>
+  <li><strong>Create Base Mesh</strong> — Model a simple quad mesh that defines the building envelope.</li>
+  <li><strong>Apply</strong> — Assign the style to the object; the addon generates the full building automatically.</li>
+</ol>
+
+<h2 id="features">V4 New Features <span class="v4-badge">NEW</span></h2>
+
+<table>
+  <tr><th>Feature</th><th>Description</th></tr>
+  <tr>
+    <td>Upstream Modifier Support</td>
+    <td>Geometry Nodes and other modifiers placed <em>before</em> the Hostage tree in the modifier stack are now properly evaluated. Buildings generate based on the fully modified geometry.</td>
+  </tr>
+  <tr>
+    <td>Tessellated Roof Support</td>
+    <td>Curved and subdivided (multi-face) roof slopes are fully supported — TOP edge detection, gable wall recognition, and panel placement all work correctly on non-planar geometry.</td>
+  </tr>
+  <tr>
+    <td>Real-time Auto Update</td>
+    <td>Changes to upstream modifiers automatically trigger building rebuild via depsgraph monitoring. No manual refresh needed.</td>
+  </tr>
+  <tr>
+    <td>Modular Architecture</td>
+    <td>Codebase split into 15 focused modules for maintainability.</td>
+  </tr>
+  <tr>
+    <td>Optimized Performance</td>
+    <td>Reduced tree traversals, eliminated redundant handler calls, depsgraph event debouncing.</td>
+  </tr>
+</table>
+
+<h2 id="installation">Installation</h2>
+
+<ol>
+  <li>Download <code>Building_Nodes_V4.zip</code></li>
+  <li>Blender → <code>Edit</code> → <code>Preferences</code> → <code>Add-ons</code> tab</li>
+  <li>Click <strong>Install...</strong> and select the ZIP file</li>
+  <li>Search for "Building Nodes" and enable the checkbox</li>
+  <li>Find the panel in <strong>3D View → Sidebar (N) → Building nodes</strong></li>
+</ol>
+
+<div class="note"><strong>Requirements:</strong> Blender 5.0.0 or newer. A Geometry Nodes modifier named "Hostage tree" is created automatically on objects with a building style.</div>
+
+<h2 id="quick-start">Quick Start</h2>
+
+<h4>1. Create a Panel</h4>
+<p>In Object Mode, model a simple panel — a flat mesh lying on the XY plane. X = facade length direction, Y = facade height direction, Z = perpendicular (outward). The panel's bounding box determines its default size; use the <strong>Set Scope</strong> operator in Edit Mode to override.</p>
+
+<h4>2. Build the Style Tree</h4>
+<p>Switch to the <strong>Building Style</strong> editor type. Add a <strong>Building Style</strong> node (root). Chain nodes from panels → floors → facades → building.</p>
+
+<h4>3. Create Base Mesh</h4>
+<p>Create a mesh object made of quad faces. Vertical quads become facades. Edges with <code>crease = 1</code> split facades. Non-quad, non-vertical faces are preserved as-is.</p>
+
+<h4>4. Assign & Generate</h4>
+<p>Select the base mesh object. In the <strong>Building nodes</strong> panel (N sidebar), select your node tree from the <em>Building style tree</em> dropdown. The building generates automatically.</p>
+
+<h2 id="user-interface">User Interface</h2>
+
+<h3 id="building-properties">Building Properties Panel</h3>
+<p>Located in <code>3D View → N sidebar → Building nodes</code> tab.</p>
+
+<table>
+  <tr><th>Control</th><th>Description</th></tr>
+  <tr><td>Error message</td><td>Shown if an error occurred during building generation.</td></tr>
+  <tr><td>Show in edit mode</td><td>Display panels while editing the base mesh.</td></tr>
+  <tr><td>Realtime</td><td>Auto-rebuild when node tree changes.</td></tr>
+  <tr><td>Show in render</td><td>Include building geometry in renders.</td></tr>
+  <tr><td>Use LOD models</td><td>Switch to low-poly proxy objects for distant views.</td></tr>
+  <tr><td>Building style tree</td><td>Dropdown to select/assign the node tree.</td></tr>
+  <tr><td>Apply Style (to active)</td><td>Bake current building into real geometry.</td></tr>
+  <tr><td>Apply Style (to selected)</td><td>Bake for all selected objects.</td></tr>
+  <tr><td>Link style to selected</td><td>Share the active object's style with selected objects (<code>Ctrl+L</code>).</td></tr>
+  <tr><td>Select with the same style</td><td>Select all objects sharing the same style.</td></tr>
+</table>
+
+<h3 id="panel-properties">Panel Properties Panel</h3>
+<p><strong>Set Scope</strong> — In Edit Mode, select 2 corner vertices and click this to set custom bounding box and origin for the panel.</p>
+
+<h3 id="tree-editor">Node Tree Interface</h3>
+<p>Switch editor type to <strong>Building Style</strong>. The node editor works similarly to Blender's built-in node editors. Each node has a gear icon on its first output socket — click to open node settings.</p>
+
+<p><strong>Socket shapes:</strong></p>
+<ul>
+  <li><span class="sock-circle">Circle</span> — Complex data (Panel, Floor, Facade, Roof, etc.)</li>
+  <li><span class="sock-diamond">Diamond</span> — Primitive data (Int, Float, Bool, String, Vector, Enum)</li>
+</ul>
+
+<h2 id="data-structure">Data Structure</h2>
+
+<h3 id="base-geometry">Base Geometry</h3>
+<p>A mesh object that defines the building envelope. Face recognition rules:</p>
+<ul>
+  <li><strong>Vertical faces (4 vertices, quads)</strong> → grouped into facades</li>
+  <li>Faces of one facade share the same orientation and are connected</li>
+  <li>Different materials split faces into separate facades</li>
+  <li>Edges with <code>crease = 1</code> also split facades</li>
+  <li>Non-quad vertical faces become standalone facades</li>
+  <li>Non-vertical faces are preserved as-is</li>
+</ul>
+
+<div class="tip">V4 supports upstream modifiers — use Subdivision Surface, Displace, or Geometry Nodes before the Hostage tree; building generation will use the evaluated result.</div>
+
+<h3 id="facade">Facade</h3>
+<p>A 1D vertical array of floors. Roughly analogous to a 2D table where rows are floors and cells are panels, but each row can have a different number of cells.</p>
+
+<h3 id="floor">Floor</h3>
+<p>A horizontal row of panels ordered left-to-right. Has configurable height. Panels in a floor are scaled to match the floor height.</p>
+
+<h3 id="panel">Panel</h3>
+<p>The atomic building block — a 2D shape (with possible depth) distributed along a facade. Panels must be modeled on the XY plane: X = facade length, Y = facade height, Z = outward.</p>
+
+<h3 id="fields">Fields</h3>
+<p>Follows the same concept as Blender Geometry Nodes fields. Diamond-shaped sockets carry field values (numbers, booleans, strings). Circle-shaped sockets carry complex objects (panels, floors, facades). Attribute nodes evaluate fields in context — for example, <em>Floor Attributes → Index</em> returns the current floor's index during iteration, not a fixed value.</p>
+
+<h2 id="nodes">Nodes Reference</h2>
+
+<h3 id="cat-building">Building</h3>
+
+<div class="node-card" id="node-building-style">
+<h4><span class="cat" style="background:#4d2626">Building</span> Building Style <small><code>bn_BuildingStyleNode</code></small></h4>
+<p>The root output node of every building style tree. It collects facades and roof definitions and generates the final building geometry.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>facade</td><td><span class="sock-circle">Facade</span></td><td>The complete facade(s) for the building</td></tr>
+  <tr><td>roof</td><td><span class="sock-circle">Roof</span></td><td>The roof definition (optional)</td></tr>
+</table>
+<p><em>This node has no output sockets — it is the terminal node. Its <code>execute()</code> runs the entire tree.</em></p>
+</div>
+
+<h3 id="cat-facade">Facade</h3>
+
+<div class="node-card" id="node-facade">
+<h4><span class="cat" style="background:#664066">Facade</span> Facade <small><code>bn_FacadeNode</code></small></h4>
+<p>Defines a facade by stacking floors vertically — first floor at the bottom, fill floors repeated, last floor at the top.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>height</td><td><span class="sock-diamond">Float</span></td><td>Custom facade height (hidden by default)</td></tr>
+  <tr><td>length</td><td><span class="sock-diamond">Float</span></td><td>Custom facade length (hidden by default)</td></tr>
+  <tr><td>first</td><td><span class="sock-circle">Floor</span></td><td>Bottom (ground) floor</td></tr>
+  <tr><td>fill</td><td><span class="sock-circle">Floor</span></td><td>Repeated fill floors for middle stories</td></tr>
+  <tr><td>last</td><td><span class="sock-circle">Floor</span></td><td>Top floor</td></tr>
+</table>
+<table>
+  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
+  <tr><td>facade</td><td><span class="sock-circle">Facade</span></td><td>The assembled facade</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-facade-attrs">
+<h4><span class="cat" style="background:#664066">Facade</span> Facade Attributes <small><code>bn_FacadeAttributesNode</code></small></h4>
+<p>Queries geometric properties of the current facade during execution.</p>
+<table>
+  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
+  <tr><td>height</td><td><span class="sock-diamond">Float</span></td><td>Facade height (world units)</td></tr>
+  <tr><td>length</td><td><span class="sock-diamond">Float</span></td><td>Facade length (world units)</td></tr>
+  <tr><td>left_angle</td><td><span class="sock-diamond">Float</span></td><td>Angle at the left corner (radians)</td></tr>
+  <tr><td>right_angle</td><td><span class="sock-diamond">Float</span></td><td>Angle at the right corner (radians)</td></tr>
+  <tr><td>mat_id</td><td><span class="sock-diamond">Int</span></td><td>Material index of the facade face</td></tr>
+  <tr><td>facade_index</td><td><span class="sock-diamond">Int</span></td><td>0-based index of this facade among all facades</td></tr>
+</table>
+<p><em>No inputs. Reads context from the building execution.</em></p>
+</div>
+
+<div class="node-card" id="node-join-facades">
+<h4><span class="cat" style="background:#664066">Facade</span> Join Facades <small><code>bn_JoinFacadesNode</code></small></h4>
+<p>Combines multiple facades into one, with optional repetition and cycling.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>match_mode</td><td><span class="sock-diamond">Enum</span></td><td>NONE / REPEAT / CYCLE</td></tr>
+  <tr><td>direction</td><td><span class="sock-diamond">Enum</span></td><td>VERTICAL / HORIZONTAL</td></tr>
+  <tr><td>facade</td><td><span class="sock-circle">Facade</span></td><td>Repeatable input — click [+] to add more</td></tr>
+</table>
+<p><em>Repeatable socket: add multiple facades via the [+] button.</em></p>
+</div>
+
+<h3 id="cat-floor">Floor</h3>
+
+<div class="node-card" id="node-floor">
+<h4><span class="cat" style="background:#404066">Floor</span> Floor <small><code>bn_FloorNode</code></small></h4>
+<p>Defines a horizontal row of panels — left edge panel, fill panels, right edge panel.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>height</td><td><span class="sock-diamond">Float</span></td><td>Floor height override (hidden by default)</td></tr>
+  <tr><td>length</td><td><span class="sock-diamond">Float</span></td><td>Floor length override (hidden by default)</td></tr>
+  <tr><td>scalable</td><td><span class="sock-diamond">Bool</span></td><td>Allow panels to scale (default: on, hidden)</td></tr>
+  <tr><td>is_ground</td><td><span class="sock-diamond">Bool</span></td><td>Marks this as ground floor (default: on, hidden)</td></tr>
+  <tr><td>left</td><td><span class="sock-circle">Panel</span></td><td>Panel at the left edge</td></tr>
+  <tr><td>fill</td><td><span class="sock-circle">Panel</span></td><td>Panel repeated to fill the middle</td></tr>
+  <tr><td>right</td><td><span class="sock-circle">Panel</span></td><td>Panel at the right edge</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-floor-attrs">
+<h4><span class="cat" style="background:#404066">Floor</span> Floor Attributes <small><code>bn_FloorAttributesNode</code></small></h4>
+<table>
+  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
+  <tr><td>index</td><td><span class="sock-diamond">Int</span></td><td>0-based index of the current floor</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-join-floors">
+<h4><span class="cat" style="background:#404066">Floor</span> Join Floors <small><code>bn_JoinFloorsNode</code></small></h4>
+<p>Combines multiple floors. With REPEAT or CYCLE match modes, floors are repeated to fill available vertical space.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>match_mode</td><td><span class="sock-diamond">Enum</span></td><td>NONE / REPEAT / CYCLE</td></tr>
+  <tr><td>direction</td><td><span class="sock-diamond">Enum</span></td><td>VERTICAL / HORIZONTAL</td></tr>
+  <tr><td>floor</td><td><span class="sock-circle">Floor</span></td><td>Repeatable input</td></tr>
+</table>
+</div>
+
+<h3 id="cat-panel">Panel</h3>
+
+<div class="node-card" id="node-panel">
+<h4><span class="cat" style="background:#4d7380">Panel</span> Panel <small><code>bn_PanelNode</code></small></h4>
+<p>References a mesh object as a panel to be distributed on facades.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>object</td><td><span class="sock-circle">Object</span></td><td>The panel mesh object (hidden by default)</td></tr>
+  <tr><td>scalable</td><td><span class="sock-diamond">Bool</span></td><td>Allow scaling to fit (default: true, hidden)</td></tr>
+  <tr><td>probability</td><td><span class="sock-diamond">Float</span></td><td>Weight for randomization (0-1, hidden)</td></tr>
+  <tr><td>z_offset</td><td><span class="sock-diamond">Float</span></td><td>Offset perpendicular to facade (hidden)</td></tr>
+  <tr><td>y_offset</td><td><span class="sock-diamond">Float</span></td><td>Vertical offset (hidden)</td></tr>
+  <tr><td>force_width</td><td><span class="sock-diamond">Float</span></td><td>Override panel width (hidden)</td></tr>
+  <tr><td>force_height</td><td><span class="sock-diamond">Float</span></td><td>Override panel height (hidden)</td></tr>
+  <tr><td>lod_model</td><td><span class="sock-circle">Object</span></td><td>Low-detail proxy (hidden)</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-empty-panel">
+<h4><span class="cat" style="background:#4d7380">Panel</span> Empty Panel <small><code>bn_EmptyPanelNode</code></small></h4>
+<p>Creates a procedural empty gap (no geometry). Useful for spacing between panels.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>width</td><td><span class="sock-diamond">Float</span></td><td>Width of the gap (default: 1.0)</td></tr>
+  <tr><td>height</td><td><span class="sock-diamond">Float</span></td><td>Height of the gap (default: 1.0)</td></tr>
+  <tr><td>scalable</td><td><span class="sock-diamond">Bool</span></td><td>Allow scaling (hidden)</td></tr>
+  <tr><td>y_offset</td><td><span class="sock-diamond">Float</span></td><td>Vertical offset (hidden)</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-panel-attrs">
+<h4><span class="cat" style="background:#4d7380">Panel</span> Panel Attributes <small><code>bn_PanelAttributesNode</code></small></h4>
+<table>
+  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
+  <tr><td>index</td><td><span class="sock-diamond">Int</span></td><td>0-based panel position within the floor</td></tr>
+</table>
+<p><em>No inputs. Reads context during panel placement.</em></p>
+</div>
+
+<div class="node-card" id="node-panel-randomize">
+<h4><span class="cat" style="background:#4d7380">Panel</span> Panel Randomize <small><code>bn_PanelRandomizeNode</code></small></h4>
+<p>Randomly selects one panel from multiple inputs per placement slot, weighted by each panel's <code>probability</code>.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>seed</td><td><span class="sock-diamond">Int</span></td><td>Random seed for reproducibility</td></tr>
+  <tr><td>panel</td><td><span class="sock-circle">Panel</span></td><td>Repeatable — add multiple choices</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-mirror-panel">
+<h4><span class="cat" style="background:#4d7380">Panel</span> Mirror Panel <small><code>bn_MirrorPanelNode</code></small></h4>
+<p>Mirrors a panel along X and/or Y axis, with optional normal flip.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>panel</td><td><span class="sock-circle">Panel</span></td><td>The panel to mirror</td></tr>
+  <tr><td>mirror_x</td><td><span class="sock-diamond">Bool</span></td><td>Mirror along X (hidden, default: on)</td></tr>
+  <tr><td>mirror_y</td><td><span class="sock-diamond">Bool</span></td><td>Mirror along Y (hidden)</td></tr>
+  <tr><td>flip_normal</td><td><span class="sock-diamond">Bool</span></td><td>Flip face normals (hidden)</td></tr>
+</table>
+<p><em>Node label shows <code>[X]</code>, <code>[Y]</code>, or <code>[X Y]</code> based on active mirrors.</em></p>
+</div>
+
+<div class="node-card" id="node-join-panels">
+<h4><span class="cat" style="background:#4d7380">Panel</span> Join Panels <small><code>bn_JoinPanelsNode</code></small></h4>
+<p>Joins multiple panels horizontally or vertically with alignment options.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>align</td><td><span class="sock-diamond">Enum</span></td><td>RIGHT / TOP / LEFT / BOTTOM</td></tr>
+  <tr><td>panel</td><td><span class="sock-circle">Panel</span></td><td>Repeatable input</td></tr>
+</table>
+</div>
+
+<h3 id="cat-roof">Roof</h3>
+
+<div class="node-card" id="node-roof">
+<h4><span class="cat" style="background:#8c400d">Roof</span> Roof <small><code>bn_RoofNode</code></small></h4>
+<p>Defines the roof type and edge/course treatments.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>roof_type</td><td><span class="sock-diamond">Enum</span></td><td>FLAT / SLOPED (hidden, default: FLAT)</td></tr>
+  <tr><td>overhang</td><td><span class="sock-diamond">Float</span></td><td>Roof overhang distance</td></tr>
+  <tr><td>parapet_height</td><td><span class="sock-diamond">Float</span></td><td>Parapet wall height (flat roof only)</td></tr>
+  <tr><td>parapet_thickness</td><td><span class="sock-diamond">Float</span></td><td>Parapet wall thickness (flat roof only, default: 0.2)</td></tr>
+  <tr><td>top</td><td><span class="sock-circle">Edge</span></td><td>Edge treatment for the top ridge</td></tr>
+  <tr><td>bottom</td><td><span class="sock-circle">Edge</span></td><td>Edge treatment for bottom (sloped only)</td></tr>
+  <tr><td>side</td><td><span class="sock-circle">Edge</span></td><td>Edge treatment for gable sides (sloped only)</td></tr>
+  <tr><td>courses</td><td><span class="sock-circle">Course</span></td><td>Surface course layout (sloped only)</td></tr>
+  <tr><td>material</td><td><span class="sock-circle">RoofMaterial</span></td><td>Materials for roof surfaces</td></tr>
+</table>
+<p><em>FLAT: shows parapet options. SLOPED: shows courses, bottom, side options.</em></p>
+</div>
+
+<div class="node-card" id="node-roof-material">
+<h4><span class="cat" style="background:#8c400d">Roof</span> Roof Material <small><code>bn_RoofMaterialNode</code></small></h4>
+<p>Assigns materials and UV scales to each roof face category.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>top_material</td><td><span class="sock-circle">Material</span></td><td>Top / flat surface material</td></tr>
+  <tr><td>side_material</td><td><span class="sock-circle">Material</span></td><td>Side / sloped surface material</td></tr>
+  <tr><td>gable_material</td><td><span class="sock-circle">Material</span></td><td>Gable wall material</td></tr>
+  <tr><td>bottom_material</td><td><span class="sock-circle">Material</span></td><td>Bottom surface material</td></tr>
+  <tr><td>top_uv_scale</td><td><span class="sock-diamond">Float</span></td><td>UV scale for top (hidden, default: 1.0)</td></tr>
+  <tr><td>side_uv_scale</td><td><span class="sock-diamond">Float</span></td><td>UV scale for side (hidden, default: 1.0)</td></tr>
+  <tr><td>gable_uv_scale</td><td><span class="sock-diamond">Float</span></td><td>UV scale for gable (hidden, default: 1.0)</td></tr>
+  <tr><td>bottom_uv_scale</td><td><span class="sock-diamond">Float</span></td><td>UV scale for bottom (hidden, default: 1.0)</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-roof-attrs">
+<h4><span class="cat" style="background:#8c400d">Roof</span> Roof Attributes <small><code>bn_RoofAttributesNode</code></small></h4>
+<table>
+  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
+  <tr><td>index</td><td><span class="sock-diamond">Int</span></td><td>0-based roof area index</td></tr>
+  <tr><td>roof_type</td><td><span class="sock-diamond">Int</span></td><td>0 = FLAT, 1 = SLOPED</td></tr>
+  <tr><td>mat_index</td><td><span class="sock-diamond">Int</span></td><td>Material index of the roof face</td></tr>
+</table>
+</div>
+
+<h3 id="cat-slope">Slope</h3>
+
+<div class="node-card" id="node-roof-slope">
+<h4><span class="cat" style="background:#806633">Slope</span> Roof Slope <small><code>bn_RoofSlopeNode</code></small></h4>
+<p>Defines the course layout on a sloped roof surface — first course at the bottom, fill courses repeated, last course at the top.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>first</td><td><span class="sock-circle">Course</span></td><td>Bottommost course</td></tr>
+  <tr><td>fill</td><td><span class="sock-circle">Course</span></td><td>Repeated middle courses</td></tr>
+  <tr><td>last</td><td><span class="sock-circle">Course</span></td><td>Topmost course</td></tr>
+  <tr><td>max_height</td><td><span class="sock-diamond">Float</span></td><td>Maximum fill height (default: 0)</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-roof-course">
+<h4><span class="cat" style="background:#806633">Slope</span> Course <small><code>bn_RoofCourseNode</code></small></h4>
+<p>Defines one horizontal row on a sloped roof surface, similar to a floor on a facade.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>height</td><td><span class="sock-diamond">Float</span></td><td>Course height (hidden)</td></tr>
+  <tr><td>scalable</td><td><span class="sock-diamond">Bool</span></td><td>Allow scaling (hidden, default: true)</td></tr>
+  <tr><td>left</td><td><span class="sock-circle">Panel</span></td><td>Left edge panel</td></tr>
+  <tr><td>fill</td><td><span class="sock-circle">Panel</span></td><td>Fill panels</td></tr>
+  <tr><td>right</td><td><span class="sock-circle">Panel</span></td><td>Right edge panel</td></tr>
+  <tr><td>panel_scale</td><td><span class="sock-diamond">Float</span></td><td>Global panel scale (default: 1.0)</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-join-courses">
+<h4><span class="cat" style="background:#806633">Slope</span> Join Courses <small><code>bn_JoinCourseNode</code></small></h4>
+<p>Combines multiple courses with optional repeat/cycle.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>match_mode</td><td><span class="sock-diamond">Enum</span></td><td>NONE / REPEAT / CYCLE</td></tr>
+  <tr><td>course</td><td><span class="sock-circle">Course</span></td><td>Repeatable input</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-slope-attrs">
+<h4><span class="cat" style="background:#806633">Slope</span> Slope Attributes <small><code>bn_CourseAttributesNode</code></small></h4>
+<p>Queries geometric properties of the current sloped roof surface.</p>
+<table>
+  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
+  <tr><td>face_count</td><td><span class="sock-diamond">Int</span></td><td>Number of faces in the slope</td></tr>
+  <tr><td>pitch_angle</td><td><span class="sock-diamond">Float</span></td><td>Slope pitch angle (radians)</td></tr>
+  <tr><td>height</td><td><span class="sock-diamond">Float</span></td><td>Vertical height of the slope</td></tr>
+  <tr><td>length</td><td><span class="sock-diamond">Float</span></td><td>Max horizontal extent</td></tr>
+</table>
+<p><em>No inputs. Reads context from the current slope during roof execution.</em></p>
+</div>
+
+<div class="node-card" id="node-course-attrs">
+<h4><span class="cat" style="background:#806633">Slope</span> Course Attributes <small><code>bn_CourseIndexNode</code></small></h4>
+<table>
+  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
+  <tr><td>index</td><td><span class="sock-diamond">Int</span></td><td>0-based course index on the slope</td></tr>
+</table>
+</div>
+
+<h3 id="cat-edge">Edge</h3>
+
+<div class="node-card" id="node-roof-edge">
+<h4><span class="cat" style="background:#1a4733">Edge</span> Roof Edge <small><code>bn_RoofEdgeNode</code></small></h4>
+<p>Defines the panel treatment along a roof edge (ridge, eave, gable edge).</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>left</td><td><span class="sock-circle">Panel</span></td><td>Left end panel</td></tr>
+  <tr><td>fill</td><td><span class="sock-circle">Panel</span></td><td>Repeated fill panels along the edge</td></tr>
+  <tr><td>right</td><td><span class="sock-circle">Panel</span></td><td>Right end panel</td></tr>
+  <tr><td>panel_scale</td><td><span class="sock-diamond">Float</span></td><td>Panel scale factor (default: 1.0)</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-join-edge">
+<h4><span class="cat" style="background:#1a4733">Edge</span> Join Edge <small><code>bn_JoinEdgeNode</code></small></h4>
+<p>Combines multiple edge definitions.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>align</td><td><span class="sock-diamond">Enum</span></td><td>RIGHT / TOP / LEFT / BOTTOM</td></tr>
+  <tr><td>edge</td><td><span class="sock-circle">Edge</span></td><td>Repeatable input</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-edge-attrs">
+<h4><span class="cat" style="background:#1a4733">Edge</span> Edge Attributes <small><code>bn_EdgeAttributesNode</code></small></h4>
+<table>
+  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
+  <tr><td>length</td><td><span class="sock-diamond">Float</span></td><td>Length of the current edge</td></tr>
+</table>
+</div>
+
+<h3 id="cat-utils">Utils</h3>
+
+<div class="node-card" id="node-math">
+<h4><span class="cat" style="background:#4d4d4d">Utils</span> Math <small><code>bn_MathNode</code></small></h4>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>operation</td><td><span class="sock-diamond">Enum</span></td><td>add / subtract / multiply / divide / remainder</td></tr>
+  <tr><td>val1</td><td><span class="sock-diamond">Float</span></td><td>First operand</td></tr>
+  <tr><td>val2</td><td><span class="sock-diamond">Float</span></td><td>Second operand</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-boolean">
+<h4><span class="cat" style="background:#4d4d4d">Utils</span> Boolean Math <small><code>bn_BooleanMathNode</code></small></h4>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>operation</td><td><span class="sock-diamond">Enum</span></td><td>and / or / not</td></tr>
+  <tr><td>val1</td><td><span class="sock-diamond">Bool</span></td><td>First operand</td></tr>
+  <tr><td>val2</td><td><span class="sock-diamond">Bool</span></td><td>Second operand (hidden when operation=not)</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-comparison">
+<h4><span class="cat" style="background:#4d4d4d">Utils</span> Comparison Math <small><code>bn_ComparisonMathNode</code></small></h4>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>operation</td><td><span class="sock-diamond">Enum</span></td><td>equal / is_close / not_equal / greater_than / greater_or_equal / less_than / less_or_equal</td></tr>
+  <tr><td>value1</td><td><span class="sock-diamond">Float</span></td><td>Left side</td></tr>
+  <tr><td>value2</td><td><span class="sock-diamond">Float</span></td><td>Right side</td></tr>
+  <tr><td>tolerance</td><td><span class="sock-diamond">Float</span></td><td>Epsilon for is_close (hidden, default: 0.01)</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-integer">
+<h4><span class="cat" style="background:#4d4d4d">Utils</span> Integer <small><code>bn_IntegerValueNode</code></small></h4>
+<p>Outputs a constant integer value.</p>
+</div>
+
+<div class="node-card" id="node-float">
+<h4><span class="cat" style="background:#4d4d4d">Utils</span> Float <small><code>bn_FloatValueNode</code></small></h4>
+<p>Outputs a constant float value.</p>
+</div>
+
+<div class="node-card" id="node-material-node">
+<h4><span class="cat" style="background:#4d4d4d">Utils</span> Material <small><code>bn_MaterialNode</code></small></h4>
+<p>References a material from the scene for use in other nodes.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>material</td><td><span class="sock-circle">Material</span></td><td>Material datablock (hidden)</td></tr>
+</table>
+</div>
+
+<div class="node-card" id="node-select-input">
+<h4><span class="cat" style="background:#4d4d4d">Utils</span> Select Input <small><code>bn_SelectInputNode</code></small></h4>
+<p>Routes one of N generic inputs to the output based on an index.</p>
+<table>
+  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
+  <tr><td>match_mode</td><td><span class="sock-diamond">Enum</span></td><td>NONE / REPEAT / CYCLE</td></tr>
+  <tr><td>index</td><td><span class="sock-diamond">Int</span></td><td>Which input to select</td></tr>
+  <tr><td>input</td><td><span class="sock-diamond">Input</span></td><td>Repeatable generic input</td></tr>
+</table>
+</div>
+
+<h2 id="release-notes">Release Notes</h2>
+
+<h3>V4.0.0 <span class="v4-badge">CURRENT</span></h3>
+<table>
+  <tr><th>Change</th><th>Details</th></tr>
+  <tr><td>Upstream modifier support</td><td>Geometry Nodes and other modifiers before Hostage tree are now evaluated. Building generation uses the fully modified mesh.</td></tr>
+  <tr><td>Multi-face roof support</td><td>Tessellated/curved roof slopes no longer cause errors. TOP edges correctly detected; gable walls properly identified on multi-face geometry.</td></tr>
+  <tr><td>Real-time auto update</td><td>Depsgraph monitoring triggers rebuild when upstream modifiers change. No manual refresh needed.</td></tr>
+  <tr><td>Gizmo fix</td><td>Transform gizmo works correctly even with multiple building style objects in the scene.</td></tr>
+  <tr><td>Modular codebase</td><td>Refactored from single 5000-line file to 15 focused modules.</td></tr>
+  <tr><td>Performance</td><td>Timer interval reduced to 0.1s. Merged duplicate handler traversals. Eliminated eval() usage.</td></tr>
+  <tr><td>Bug fixes</td><td>Fixed bl_label typo, NodeSocket import errors, Facade.do_instance missing method, and various cross-module reference issues.</td></tr>
+</table>
+
+<h3>V3.2.0 (Original)</h3>
+<p>Original release by Soluyanov Sergey. Core building nodes system with flat/sloped roof, edge, and course support. Base geometry with facade/floor/panel data structure. Node tree editor with field sockets. Panel randomization and mirroring.</p>
+
+</main>
+
+</body>
+</html>
