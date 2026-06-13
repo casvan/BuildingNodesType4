@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Building Nodes V4 — Documentation</title>
+<title>Building Nodes V4 — 文档</title>
 <style>
   :root {
     --bg: #1e1e1e;
@@ -29,7 +29,7 @@
     min-height: 100vh;
   }
 
-  /* Sidebar */
+  /* 侧边栏 */
   nav {
     width: 280px;
     min-width: 280px;
@@ -60,7 +60,7 @@
   nav .toc-l2 { padding-left: 1.2rem; font-size: 0.85rem; }
   nav .toc-l3 { padding-left: 2.4rem; font-size: 0.8rem; }
 
-  /* Main */
+  /* 主体 */
   main {
     flex: 1;
     padding: 2rem 3rem;
@@ -171,577 +171,577 @@
 
 <nav>
   <h1>Building Nodes V4</h1>
-  <a href="#welcome">Welcome</a>
-  <a href="#features">V4 New Features</a>
-  <a href="#installation">Installation</a>
-  <a href="#quick-start">Quick Start</a>
-  <a href="#user-interface">User Interface</a>
-  <a class="toc-l2" href="#building-properties">Building Properties</a>
-  <a class="toc-l2" href="#panel-properties">Panel Properties</a>
-  <a class="toc-l2" href="#tree-editor">Tree Editor</a>
-  <a href="#data-structure">Data Structure</a>
-  <a class="toc-l2" href="#base-geometry">Base Geometry</a>
-  <a class="toc-l2" href="#facade">Facade</a>
-  <a class="toc-l2" href="#floor">Floor</a>
-  <a class="toc-l2" href="#panel">Panel</a>
-  <a class="toc-l2" href="#fields">Fields</a>
-  <a href="#nodes">Nodes Reference</a>
-  <a class="toc-l2" href="#cat-building">Building</a>
-  <a class="toc-l3" href="#node-building-style">Building Style</a>
-  <a class="toc-l2" href="#cat-facade">Facade</a>
-  <a class="toc-l3" href="#node-facade">Facade</a>
-  <a class="toc-l3" href="#node-facade-attrs">Facade Attributes</a>
-  <a class="toc-l3" href="#node-join-facades">Join Facades</a>
-  <a class="toc-l2" href="#cat-floor">Floor</a>
-  <a class="toc-l3" href="#node-floor">Floor</a>
-  <a class="toc-l3" href="#node-floor-attrs">Floor Attributes</a>
-  <a class="toc-l3" href="#node-join-floors">Join Floors</a>
-  <a class="toc-l2" href="#cat-panel">Panel</a>
-  <a class="toc-l3" href="#node-panel">Panel</a>
-  <a class="toc-l3" href="#node-empty-panel">Empty Panel</a>
-  <a class="toc-l3" href="#node-panel-attrs">Panel Attributes</a>
-  <a class="toc-l3" href="#node-panel-randomize">Panel Randomize</a>
-  <a class="toc-l3" href="#node-mirror-panel">Mirror Panel</a>
-  <a class="toc-l3" href="#node-join-panels">Join Panels</a>
-  <a class="toc-l2" href="#cat-roof">Roof</a>
-  <a class="toc-l3" href="#node-roof">Roof</a>
-  <a class="toc-l3" href="#node-roof-material">Roof Material</a>
-  <a class="toc-l3" href="#node-roof-attrs">Roof Attributes</a>
-  <a class="toc-l2" href="#cat-slope">Slope</a>
-  <a class="toc-l3" href="#node-roof-slope">Roof Slope</a>
-  <a class="toc-l3" href="#node-roof-course">Course</a>
-  <a class="toc-l3" href="#node-join-courses">Join Courses</a>
-  <a class="toc-l3" href="#node-slope-attrs">Slope Attributes</a>
-  <a class="toc-l3" href="#node-course-attrs">Course Attributes</a>
-  <a class="toc-l2" href="#cat-edge">Edge</a>
-  <a class="toc-l3" href="#node-roof-edge">Roof Edge</a>
-  <a class="toc-l3" href="#node-join-edge">Join Edge</a>
-  <a class="toc-l3" href="#node-edge-attrs">Edge Attributes</a>
-  <a class="toc-l2" href="#cat-utils">Utils</a>
-  <a class="toc-l3" href="#node-math">Math</a>
-  <a class="toc-l3" href="#node-boolean">Boolean Math</a>
-  <a class="toc-l3" href="#node-comparison">Comparison Math</a>
-  <a class="toc-l3" href="#node-integer">Integer</a>
-  <a class="toc-l3" href="#node-float">Float</a>
-  <a class="toc-l3" href="#node-material-node">Material</a>
-  <a class="toc-l3" href="#node-select-input">Select Input</a>
-  <a href="#release-notes">Release Notes</a>
+  <a href="#welcome">欢迎</a>
+  <a href="#features">V4 新特性</a>
+  <a href="#installation">安装</a>
+  <a href="#quick-start">快速开始</a>
+  <a href="#user-interface">用户界面</a>
+  <a class="toc-l2" href="#building-properties">建筑属性</a>
+  <a class="toc-l2" href="#panel-properties">面板属性</a>
+  <a class="toc-l2" href="#tree-editor">节点树编辑器</a>
+  <a href="#data-structure">数据结构</a>
+  <a class="toc-l2" href="#base-geometry">基础几何体</a>
+  <a class="toc-l2" href="#facade">立面</a>
+  <a class="toc-l2" href="#floor">楼层</a>
+  <a class="toc-l2" href="#panel">面板</a>
+  <a class="toc-l2" href="#fields">字段</a>
+  <a href="#nodes">节点参考</a>
+  <a class="toc-l2" href="#cat-building">建筑</a>
+  <a class="toc-l3" href="#node-building-style">建筑风格</a>
+  <a class="toc-l2" href="#cat-facade">立面</a>
+  <a class="toc-l3" href="#node-facade">立面</a>
+  <a class="toc-l3" href="#node-facade-attrs">立面属性</a>
+  <a class="toc-l3" href="#node-join-facades">合并立面</a>
+  <a class="toc-l2" href="#cat-floor">楼层</a>
+  <a class="toc-l3" href="#node-floor">楼层</a>
+  <a class="toc-l3" href="#node-floor-attrs">楼层属性</a>
+  <a class="toc-l3" href="#node-join-floors">合并楼层</a>
+  <a class="toc-l2" href="#cat-panel">面板</a>
+  <a class="toc-l3" href="#node-panel">面板</a>
+  <a class="toc-l3" href="#node-empty-panel">空白面板</a>
+  <a class="toc-l3" href="#node-panel-attrs">面板属性</a>
+  <a class="toc-l3" href="#node-panel-randomize">面板随机化</a>
+  <a class="toc-l3" href="#node-mirror-panel">镜像面板</a>
+  <a class="toc-l3" href="#node-join-panels">合并面板</a>
+  <a class="toc-l2" href="#cat-roof">屋顶</a>
+  <a class="toc-l3" href="#node-roof">屋顶</a>
+  <a class="toc-l3" href="#node-roof-material">屋顶材质</a>
+  <a class="toc-l3" href="#node-roof-attrs">屋顶属性</a>
+  <a class="toc-l2" href="#cat-slope">坡面</a>
+  <a class="toc-l3" href="#node-roof-slope">屋顶坡面</a>
+  <a class="toc-l3" href="#node-roof-course">铺层</a>
+  <a class="toc-l3" href="#node-join-courses">合并铺层</a>
+  <a class="toc-l3" href="#node-slope-attrs">坡面属性</a>
+  <a class="toc-l3" href="#node-course-attrs">铺层属性</a>
+  <a class="toc-l2" href="#cat-edge">边缘</a>
+  <a class="toc-l3" href="#node-roof-edge">屋顶边缘</a>
+  <a class="toc-l3" href="#node-join-edge">合并边缘</a>
+  <a class="toc-l3" href="#node-edge-attrs">边缘属性</a>
+  <a class="toc-l2" href="#cat-utils">工具</a>
+  <a class="toc-l3" href="#node-math">数学</a>
+  <a class="toc-l3" href="#node-boolean">布尔数学</a>
+  <a class="toc-l3" href="#node-comparison">比较数学</a>
+  <a class="toc-l3" href="#node-integer">整数</a>
+  <a class="toc-l3" href="#node-float">浮点数</a>
+  <a class="toc-l3" href="#node-material-node">材质</a>
+  <a class="toc-l3" href="#node-select-input">选择输入</a>
+  <a href="#release-notes">更新日志</a>
 </nav>
 
 <main>
 
-<h2 id="welcome">Welcome to Building Nodes V4</h2>
+<h2 id="welcome">欢迎使用 Building Nodes V4</h2>
 
 <p>
-  <strong>Building Nodes</strong> is a Blender addon for <strong>procedural generation of buildings</strong>.
-  It works similarly to panel housing construction — define reusable panels, arrange them into floors and facades with node-based rules, and apply to base geometry. The addon replaces the base mesh with procedurally generated building geometry, including full roof support.
+  <strong>Building Nodes</strong> 是一款用于<strong>程序化建筑生成</strong>的 Blender 插件。
+  其工作方式类似于装配式建筑施工——定义可复用的面板，通过基于节点的规则将其组合成楼层和立面，再应用到基础几何体上。插件会将基础网格替换为程序化生成的建筑几何体，并包含完整的屋顶支持。
 </p>
 
-<p>Original addon by <em>Soluyanov Sergey (Durman)</em>. V4 modified and enhanced by <em>Azen</em>.</p>
+<p>原作者：<em>Soluyanov Sergey (Durman)</em>。V4 由 <em>Azen</em> 修改和增强。</p>
 
-<h3>How It Works</h3>
+<h3>工作原理</h3>
 <ol>
-  <li><strong>Create Panels</strong> — Model 2D panel objects with standard Blender tools.</li>
-  <li><strong>Build a Style</strong> — Use the <em>Building Style</em> node tree editor to define facades, floors, roof, and distribution rules.</li>
-  <li><strong>Create Base Mesh</strong> — Model a simple quad mesh that defines the building envelope.</li>
-  <li><strong>Apply</strong> — Assign the style to the object; the addon generates the full building automatically.</li>
+  <li><strong>创建面板</strong> — 使用 Blender 标准建模工具制作 2D 面板对象。</li>
+  <li><strong>构建风格</strong> — 在 <em>建筑风格</em> 节点树编辑器中定义立面、楼层、屋顶及分布规则。</li>
+  <li><strong>创建基础网格</strong> — 建立一个简单的四边形网格，定义建筑的整体轮廓。</li>
+  <li><strong>应用</strong> — 将风格赋予对象，插件将自动生成完整的建筑。</li>
 </ol>
 
-<h2 id="features">V4 New Features <span class="v4-badge">NEW</span></h2>
+<h2 id="features">V4 新特性 <span class="v4-badge">NEW</span></h2>
 
 <table>
-  <tr><th>Feature</th><th>Description</th></tr>
+  <tr><th>特性</th><th>说明</th></tr>
   <tr>
-    <td>Upstream Modifier Support</td>
-    <td>Geometry Nodes and other modifiers placed <em>before</em> the Hostage tree in the modifier stack are now properly evaluated. Buildings generate based on the fully modified geometry.</td>
+    <td>上游修改器支持</td>
+    <td>放置在 Hostage tree <em>之前</em>的几何节点及其他修改器会被正确评估。建筑将基于完全修改后的几何体生成。</td>
   </tr>
   <tr>
-    <td>Tessellated Roof Support</td>
-    <td>Curved and subdivided (multi-face) roof slopes are fully supported — TOP edge detection, gable wall recognition, and panel placement all work correctly on non-planar geometry.</td>
+    <td>细分坡面屋顶支持</td>
+    <td>曲面和细分（多面）坡面屋顶完全支持——TOP 边缘识别、山墙识别以及面板放置均可正确作用于非平面几何体。</td>
   </tr>
   <tr>
-    <td>Real-time Auto Update</td>
-    <td>Changes to upstream modifiers automatically trigger building rebuild via depsgraph monitoring. No manual refresh needed.</td>
+    <td>实时自动更新</td>
+    <td>上游修改器的变更通过依赖图监控自动触发生成，无需手动刷新。</td>
   </tr>
   <tr>
-    <td>Modular Architecture</td>
-    <td>Codebase split into 15 focused modules for maintainability.</td>
+    <td>模块化架构</td>
+    <td>代码库拆分为 15 个专注模块，便于维护。</td>
   </tr>
   <tr>
-    <td>Optimized Performance</td>
-    <td>Reduced tree traversals, eliminated redundant handler calls, depsgraph event debouncing.</td>
+    <td>性能优化</td>
+    <td>减少节点树遍历次数、消除冗余处理器调用、依赖图事件防抖。</td>
   </tr>
 </table>
 
-<h2 id="installation">Installation</h2>
+<h2 id="installation">安装</h2>
 
 <ol>
-  <li>Download <code>Building_Nodes_V4.zip</code></li>
-  <li>Blender → <code>Edit</code> → <code>Preferences</code> → <code>Add-ons</code> tab</li>
-  <li>Click <strong>Install...</strong> and select the ZIP file</li>
-  <li>Search for "Building Nodes" and enable the checkbox</li>
-  <li>Find the panel in <strong>3D View → Sidebar (N) → Building nodes</strong></li>
+  <li>下载 <code>Building_Nodes_V4.zip</code></li>
+  <li>Blender → <code>编辑</code> → <code>偏好设置</code> → <code>插件</code> 标签页</li>
+  <li>点击右上角 <strong>安装...</strong> 并选择 ZIP 文件</li>
+  <li>搜索 "Building Nodes" 并勾选启用</li>
+  <li>在 <strong>3D 视图 → 侧边栏 (N) → Building nodes</strong> 中找到面板</li>
 </ol>
 
-<div class="note"><strong>Requirements:</strong> Blender 5.0.0 or newer. A Geometry Nodes modifier named "Hostage tree" is created automatically on objects with a building style.</div>
+<div class="note"><strong>系统要求：</strong>Blender 5.0.0 或更新版本。带有建筑风格的对象会自动创建一个名为 "Hostage tree" 的几何节点修改器。</div>
 
-<h2 id="quick-start">Quick Start</h2>
+<h2 id="quick-start">快速开始</h2>
 
-<h4>1. Create a Panel</h4>
-<p>In Object Mode, model a simple panel — a flat mesh lying on the XY plane. X = facade length direction, Y = facade height direction, Z = perpendicular (outward). The panel's bounding box determines its default size; use the <strong>Set Scope</strong> operator in Edit Mode to override.</p>
+<h4>1. 创建面板</h4>
+<p>在物体模式下，制作一个简单的面板——一个平放在 XY 平面上的网格。X = 立面长度方向，Y = 立面高度方向，Z = 垂直于立面（向外）。面板的包围盒决定其默认尺寸；可在编辑模式下使用 <strong>设置范围</strong> 操作器来覆盖。</p>
 
-<h4>2. Build the Style Tree</h4>
-<p>Switch to the <strong>Building Style</strong> editor type. Add a <strong>Building Style</strong> node (root). Chain nodes from panels → floors → facades → building.</p>
+<h4>2. 构建风格树</h4>
+<p>将编辑器类型切换为 <strong>建筑风格</strong>。添加一个 <strong>建筑风格</strong> 节点（根节点）。按 面板 → 楼层 → 立面 → 建筑 的顺序串联节点。</p>
 
-<h4>3. Create Base Mesh</h4>
-<p>Create a mesh object made of quad faces. Vertical quads become facades. Edges with <code>crease = 1</code> split facades. Non-quad, non-vertical faces are preserved as-is.</p>
+<h4>3. 创建基础网格</h4>
+<p>创建一个由四边形面组成的网格对象。垂直的四边形将成为立面。带有 <code>crease = 1</code> 的边会分割立面。非四边形、非垂直的面将原样保留。</p>
 
-<h4>4. Assign & Generate</h4>
-<p>Select the base mesh object. In the <strong>Building nodes</strong> panel (N sidebar), select your node tree from the <em>Building style tree</em> dropdown. The building generates automatically.</p>
+<h4>4. 分配并生成</h4>
+<p>选择基础网格对象。在 <strong>Building nodes</strong> 面板（N 侧边栏）中，从 <em>建筑风格树</em> 下拉菜单中选择你的节点树。建筑将自动生成。</p>
 
-<h2 id="user-interface">User Interface</h2>
+<h2 id="user-interface">用户界面</h2>
 
-<h3 id="building-properties">Building Properties Panel</h3>
-<p>Located in <code>3D View → N sidebar → Building nodes</code> tab.</p>
+<h3 id="building-properties">建筑属性面板</h3>
+<p>位于 <code>3D 视图 → N 侧边栏 → Building nodes</code> 标签页。</p>
 
 <table>
-  <tr><th>Control</th><th>Description</th></tr>
-  <tr><td>Error message</td><td>Shown if an error occurred during building generation.</td></tr>
-  <tr><td>Show in edit mode</td><td>Display panels while editing the base mesh.</td></tr>
-  <tr><td>Realtime</td><td>Auto-rebuild when node tree changes.</td></tr>
-  <tr><td>Show in render</td><td>Include building geometry in renders.</td></tr>
-  <tr><td>Use LOD models</td><td>Switch to low-poly proxy objects for distant views.</td></tr>
-  <tr><td>Building style tree</td><td>Dropdown to select/assign the node tree.</td></tr>
-  <tr><td>Apply Style (to active)</td><td>Bake current building into real geometry.</td></tr>
-  <tr><td>Apply Style (to selected)</td><td>Bake for all selected objects.</td></tr>
-  <tr><td>Link style to selected</td><td>Share the active object's style with selected objects (<code>Ctrl+L</code>).</td></tr>
-  <tr><td>Select with the same style</td><td>Select all objects sharing the same style.</td></tr>
+  <tr><th>控件</th><th>说明</th></tr>
+  <tr><td>错误信息</td><td>建筑生成出错时显示。</td></tr>
+  <tr><td>编辑模式下显示</td><td>编辑基础网格时同步显示面板。</td></tr>
+  <tr><td>实时更新</td><td>节点树变更时自动重建。</td></tr>
+  <tr><td>渲染中显示</td><td>将建筑几何体纳入渲染结果。</td></tr>
+  <tr><td>使用 LOD 模型</td><td>远处视角切换为低面代理模型。</td></tr>
+  <tr><td>建筑风格树</td><td>选择/分配节点树的下拉菜单。</td></tr>
+  <tr><td>应用风格（到活动对象）</td><td>将当前建筑烘焙为真实几何体。</td></tr>
+  <tr><td>应用风格（到选中对象）</td><td>为所有选中对象烘焙。</td></tr>
+  <tr><td>链接风格到选中对象</td><td>将活动对象的风格共享给选中对象（<code>Ctrl+L</code>）。</td></tr>
+  <tr><td>选择相同风格的对象</td><td>选中所有共用同一风格的物体。</td></tr>
 </table>
 
-<h3 id="panel-properties">Panel Properties Panel</h3>
-<p><strong>Set Scope</strong> — In Edit Mode, select 2 corner vertices and click this to set custom bounding box and origin for the panel.</p>
+<h3 id="panel-properties">面板属性面板</h3>
+<p><strong>设置范围</strong> — 在编辑模式下选中 2 个角顶点，点击此按钮可为面板设置自定义包围盒和原点。</p>
 
-<h3 id="tree-editor">Node Tree Interface</h3>
-<p>Switch editor type to <strong>Building Style</strong>. The node editor works similarly to Blender's built-in node editors. Each node has a gear icon on its first output socket — click to open node settings.</p>
+<h3 id="tree-editor">节点树编辑器</h3>
+<p>将编辑器类型切换为 <strong>建筑风格</strong>。节点编辑器的工作方式与 Blender 内置节点编辑器类似。每个节点的第一个输出口上有一个齿轮图标——点击可打开节点设置。</p>
 
-<p><strong>Socket shapes:</strong></p>
+<p><strong>接口形状说明：</strong></p>
 <ul>
-  <li><span class="sock-circle">Circle</span> — Complex data (Panel, Floor, Facade, Roof, etc.)</li>
-  <li><span class="sock-diamond">Diamond</span> — Primitive data (Int, Float, Bool, String, Vector, Enum)</li>
+  <li><span class="sock-circle">圆形</span> — 复杂数据（面板、楼层、立面、屋顶等）</li>
+  <li><span class="sock-diamond">菱形</span> — 基本数据（整数、浮点、布尔、字符串、向量、枚举）</li>
 </ul>
 
-<h2 id="data-structure">Data Structure</h2>
+<h2 id="data-structure">数据结构</h2>
 
-<h3 id="base-geometry">Base Geometry</h3>
-<p>A mesh object that defines the building envelope. Face recognition rules:</p>
+<h3 id="base-geometry">基础几何体</h3>
+<p>定义建筑轮廓的网格对象。面识别规则：</p>
 <ul>
-  <li><strong>Vertical faces (4 vertices, quads)</strong> → grouped into facades</li>
-  <li>Faces of one facade share the same orientation and are connected</li>
-  <li>Different materials split faces into separate facades</li>
-  <li>Edges with <code>crease = 1</code> also split facades</li>
-  <li>Non-quad vertical faces become standalone facades</li>
-  <li>Non-vertical faces are preserved as-is</li>
+  <li><strong>垂直面（4 个顶点，四边形）</strong> → 归入立面</li>
+  <li>同一立面的面具有相同的朝向且彼此相连</li>
+  <li>不同材质的面被分割为独立的立面</li>
+  <li>带有 <code>crease = 1</code> 的边也会分割立面</li>
+  <li>非四边形的垂直面成为独立立面</li>
+  <li>非垂直面原样保留</li>
 </ul>
 
-<div class="tip">V4 supports upstream modifiers — use Subdivision Surface, Displace, or Geometry Nodes before the Hostage tree; building generation will use the evaluated result.</div>
+<div class="tip">V4 支持上游修改器——在 Hostage tree 之前使用细分曲面、置换或几何节点修改器；建筑生成将使用评估后的结果。</div>
 
-<h3 id="facade">Facade</h3>
-<p>A 1D vertical array of floors. Roughly analogous to a 2D table where rows are floors and cells are panels, but each row can have a different number of cells.</p>
+<h3 id="facade">立面</h3>
+<p>楼层的垂直一维数组。可以类比为二维表格——行是楼层、单元格是面板，但每行可以有不同数量的单元格。</p>
 
-<h3 id="floor">Floor</h3>
-<p>A horizontal row of panels ordered left-to-right. Has configurable height. Panels in a floor are scaled to match the floor height.</p>
+<h3 id="floor">楼层</h3>
+<p>从左到右排列的面板水平行。具有可配置的高度。楼层中的面板会缩放以匹配楼层高度。</p>
 
-<h3 id="panel">Panel</h3>
-<p>The atomic building block — a 2D shape (with possible depth) distributed along a facade. Panels must be modeled on the XY plane: X = facade length, Y = facade height, Z = outward.</p>
+<h3 id="panel">面板</h3>
+<p>最基本的建筑单元——一种沿立面分布的 2D 形状（可带厚度）。面板必须在 XY 平面上建模：X = 立面长度，Y = 立面高度，Z = 向外。</p>
 
-<h3 id="fields">Fields</h3>
-<p>Follows the same concept as Blender Geometry Nodes fields. Diamond-shaped sockets carry field values (numbers, booleans, strings). Circle-shaped sockets carry complex objects (panels, floors, facades). Attribute nodes evaluate fields in context — for example, <em>Floor Attributes → Index</em> returns the current floor's index during iteration, not a fixed value.</p>
+<h3 id="fields">字段</h3>
+<p>沿用与 Blender 几何节点相同的概念。菱形接口传递字段值（数字、布尔值、字符串）。圆形接口传递复杂对象（面板、楼层、立面）。属性节点在上下文中评估字段——例如 <em>楼层属性 → 索引</em> 返回的是当前楼层在迭代时的索引，而非一个固定值。</p>
 
-<h2 id="nodes">Nodes Reference</h2>
+<h2 id="nodes">节点参考</h2>
 
-<h3 id="cat-building">Building</h3>
+<h3 id="cat-building">建筑</h3>
 
 <div class="node-card" id="node-building-style">
-<h4><span class="cat" style="background:#4d2626">Building</span> Building Style <small><code>bn_BuildingStyleNode</code></small></h4>
-<p>The root output node of every building style tree. It collects facades and roof definitions and generates the final building geometry.</p>
+<h4><span class="cat" style="background:#4d2626">建筑</span> 建筑风格 <small><code>bn_BuildingStyleNode</code></small></h4>
+<p>每个建筑风格树的根输出节点。它收集立面和屋顶定义，生成最终的建筑几何体。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>facade</td><td><span class="sock-circle">Facade</span></td><td>The complete facade(s) for the building</td></tr>
-  <tr><td>roof</td><td><span class="sock-circle">Roof</span></td><td>The roof definition (optional)</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>facade</td><td><span class="sock-circle">立面</span></td><td>建筑的完整立面定义</td></tr>
+  <tr><td>roof</td><td><span class="sock-circle">屋顶</span></td><td>屋顶定义（可选）</td></tr>
 </table>
-<p><em>This node has no output sockets — it is the terminal node. Its <code>execute()</code> runs the entire tree.</em></p>
+<p><em>此节点没有输出接口——它是终端节点。其 <code>execute()</code> 方法运行整棵节点树。</em></p>
 </div>
 
-<h3 id="cat-facade">Facade</h3>
+<h3 id="cat-facade">立面</h3>
 
 <div class="node-card" id="node-facade">
-<h4><span class="cat" style="background:#664066">Facade</span> Facade <small><code>bn_FacadeNode</code></small></h4>
-<p>Defines a facade by stacking floors vertically — first floor at the bottom, fill floors repeated, last floor at the top.</p>
+<h4><span class="cat" style="background:#664066">立面</span> 立面 <small><code>bn_FacadeNode</code></small></h4>
+<p>通过垂直堆叠楼层定义立面——首层在底部，填充楼层重复，末层在顶部。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>height</td><td><span class="sock-diamond">Float</span></td><td>Custom facade height (hidden by default)</td></tr>
-  <tr><td>length</td><td><span class="sock-diamond">Float</span></td><td>Custom facade length (hidden by default)</td></tr>
-  <tr><td>first</td><td><span class="sock-circle">Floor</span></td><td>Bottom (ground) floor</td></tr>
-  <tr><td>fill</td><td><span class="sock-circle">Floor</span></td><td>Repeated fill floors for middle stories</td></tr>
-  <tr><td>last</td><td><span class="sock-circle">Floor</span></td><td>Top floor</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>height</td><td><span class="sock-diamond">浮点</span></td><td>自定义立面高度（默认隐藏）</td></tr>
+  <tr><td>length</td><td><span class="sock-diamond">浮点</span></td><td>自定义立面长度（默认隐藏）</td></tr>
+  <tr><td>first</td><td><span class="sock-circle">楼层</span></td><td>底部（地面）楼层</td></tr>
+  <tr><td>fill</td><td><span class="sock-circle">楼层</span></td><td>中间层的重复填充楼层</td></tr>
+  <tr><td>last</td><td><span class="sock-circle">楼层</span></td><td>顶部楼层</td></tr>
 </table>
 <table>
-  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
-  <tr><td>facade</td><td><span class="sock-circle">Facade</span></td><td>The assembled facade</td></tr>
+  <tr><th>输出</th><th>类型</th><th>说明</th></tr>
+  <tr><td>facade</td><td><span class="sock-circle">立面</span></td><td>组装完成的立面</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-facade-attrs">
-<h4><span class="cat" style="background:#664066">Facade</span> Facade Attributes <small><code>bn_FacadeAttributesNode</code></small></h4>
-<p>Queries geometric properties of the current facade during execution.</p>
+<h4><span class="cat" style="background:#664066">立面</span> 立面属性 <small><code>bn_FacadeAttributesNode</code></small></h4>
+<p>在执行期间查询当前立面的几何属性。</p>
 <table>
-  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
-  <tr><td>height</td><td><span class="sock-diamond">Float</span></td><td>Facade height (world units)</td></tr>
-  <tr><td>length</td><td><span class="sock-diamond">Float</span></td><td>Facade length (world units)</td></tr>
-  <tr><td>left_angle</td><td><span class="sock-diamond">Float</span></td><td>Angle at the left corner (radians)</td></tr>
-  <tr><td>right_angle</td><td><span class="sock-diamond">Float</span></td><td>Angle at the right corner (radians)</td></tr>
-  <tr><td>mat_id</td><td><span class="sock-diamond">Int</span></td><td>Material index of the facade face</td></tr>
-  <tr><td>facade_index</td><td><span class="sock-diamond">Int</span></td><td>0-based index of this facade among all facades</td></tr>
+  <tr><th>输出</th><th>类型</th><th>说明</th></tr>
+  <tr><td>height</td><td><span class="sock-diamond">浮点</span></td><td>立面高度（世界单位）</td></tr>
+  <tr><td>length</td><td><span class="sock-diamond">浮点</span></td><td>立面长度（世界单位）</td></tr>
+  <tr><td>left_angle</td><td><span class="sock-diamond">浮点</span></td><td>左角角度（弧度）</td></tr>
+  <tr><td>right_angle</td><td><span class="sock-diamond">浮点</span></td><td>右角角度（弧度）</td></tr>
+  <tr><td>mat_id</td><td><span class="sock-diamond">整数</span></td><td>立面面的材质索引</td></tr>
+  <tr><td>facade_index</td><td><span class="sock-diamond">整数</span></td><td>该立面在所有立面中的 0 基索引</td></tr>
 </table>
-<p><em>No inputs. Reads context from the building execution.</em></p>
+<p><em>无输入。从建筑执行上下文中读取。</em></p>
 </div>
 
 <div class="node-card" id="node-join-facades">
-<h4><span class="cat" style="background:#664066">Facade</span> Join Facades <small><code>bn_JoinFacadesNode</code></small></h4>
-<p>Combines multiple facades into one, with optional repetition and cycling.</p>
+<h4><span class="cat" style="background:#664066">立面</span> 合并立面 <small><code>bn_JoinFacadesNode</code></small></h4>
+<p>将多个立面合并为一个，支持可选的重复和循环。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>match_mode</td><td><span class="sock-diamond">Enum</span></td><td>NONE / REPEAT / CYCLE</td></tr>
-  <tr><td>direction</td><td><span class="sock-diamond">Enum</span></td><td>VERTICAL / HORIZONTAL</td></tr>
-  <tr><td>facade</td><td><span class="sock-circle">Facade</span></td><td>Repeatable input — click [+] to add more</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>match_mode</td><td><span class="sock-diamond">枚举</span></td><td>NONE（无）/ REPEAT（重复）/ CYCLE（循环）</td></tr>
+  <tr><td>direction</td><td><span class="sock-diamond">枚举</span></td><td>VERTICAL（垂直）/ HORIZONTAL（水平）</td></tr>
+  <tr><td>facade</td><td><span class="sock-circle">立面</span></td><td>可重复输入——点击 [+] 添加更多</td></tr>
 </table>
-<p><em>Repeatable socket: add multiple facades via the [+] button.</em></p>
+<p><em>可重复接口：通过 [+] 按钮添加多个立面。</em></p>
 </div>
 
-<h3 id="cat-floor">Floor</h3>
+<h3 id="cat-floor">楼层</h3>
 
 <div class="node-card" id="node-floor">
-<h4><span class="cat" style="background:#404066">Floor</span> Floor <small><code>bn_FloorNode</code></small></h4>
-<p>Defines a horizontal row of panels — left edge panel, fill panels, right edge panel.</p>
+<h4><span class="cat" style="background:#404066">楼层</span> 楼层 <small><code>bn_FloorNode</code></small></h4>
+<p>定义面板的水平行——左侧边面板、填充面板、右侧边面板。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>height</td><td><span class="sock-diamond">Float</span></td><td>Floor height override (hidden by default)</td></tr>
-  <tr><td>length</td><td><span class="sock-diamond">Float</span></td><td>Floor length override (hidden by default)</td></tr>
-  <tr><td>scalable</td><td><span class="sock-diamond">Bool</span></td><td>Allow panels to scale (default: on, hidden)</td></tr>
-  <tr><td>is_ground</td><td><span class="sock-diamond">Bool</span></td><td>Marks this as ground floor (default: on, hidden)</td></tr>
-  <tr><td>left</td><td><span class="sock-circle">Panel</span></td><td>Panel at the left edge</td></tr>
-  <tr><td>fill</td><td><span class="sock-circle">Panel</span></td><td>Panel repeated to fill the middle</td></tr>
-  <tr><td>right</td><td><span class="sock-circle">Panel</span></td><td>Panel at the right edge</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>height</td><td><span class="sock-diamond">浮点</span></td><td>楼层高度覆盖（默认隐藏）</td></tr>
+  <tr><td>length</td><td><span class="sock-diamond">浮点</span></td><td>楼层长度覆盖（默认隐藏）</td></tr>
+  <tr><td>scalable</td><td><span class="sock-diamond">布尔</span></td><td>允许面板缩放（默认开启，隐藏）</td></tr>
+  <tr><td>is_ground</td><td><span class="sock-diamond">布尔</span></td><td>标记为首层（默认开启，隐藏）</td></tr>
+  <tr><td>left</td><td><span class="sock-circle">面板</span></td><td>左侧边面板</td></tr>
+  <tr><td>fill</td><td><span class="sock-circle">面板</span></td><td>重复填充中间区域的面板</td></tr>
+  <tr><td>right</td><td><span class="sock-circle">面板</span></td><td>右侧边面板</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-floor-attrs">
-<h4><span class="cat" style="background:#404066">Floor</span> Floor Attributes <small><code>bn_FloorAttributesNode</code></small></h4>
+<h4><span class="cat" style="background:#404066">楼层</span> 楼层属性 <small><code>bn_FloorAttributesNode</code></small></h4>
 <table>
-  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
-  <tr><td>index</td><td><span class="sock-diamond">Int</span></td><td>0-based index of the current floor</td></tr>
+  <tr><th>输出</th><th>类型</th><th>说明</th></tr>
+  <tr><td>index</td><td><span class="sock-diamond">整数</span></td><td>当前楼层的 0 基索引</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-join-floors">
-<h4><span class="cat" style="background:#404066">Floor</span> Join Floors <small><code>bn_JoinFloorsNode</code></small></h4>
-<p>Combines multiple floors. With REPEAT or CYCLE match modes, floors are repeated to fill available vertical space.</p>
+<h4><span class="cat" style="background:#404066">楼层</span> 合并楼层 <small><code>bn_JoinFloorsNode</code></small></h4>
+<p>合并多个楼层。使用 REPEAT 或 CYCLE 匹配模式时，楼层会重复以填充可用的垂直空间。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>match_mode</td><td><span class="sock-diamond">Enum</span></td><td>NONE / REPEAT / CYCLE</td></tr>
-  <tr><td>direction</td><td><span class="sock-diamond">Enum</span></td><td>VERTICAL / HORIZONTAL</td></tr>
-  <tr><td>floor</td><td><span class="sock-circle">Floor</span></td><td>Repeatable input</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>match_mode</td><td><span class="sock-diamond">枚举</span></td><td>NONE（无）/ REPEAT（重复）/ CYCLE（循环）</td></tr>
+  <tr><td>direction</td><td><span class="sock-diamond">枚举</span></td><td>VERTICAL（垂直）/ HORIZONTAL（水平）</td></tr>
+  <tr><td>floor</td><td><span class="sock-circle">楼层</span></td><td>可重复输入</td></tr>
 </table>
 </div>
 
-<h3 id="cat-panel">Panel</h3>
+<h3 id="cat-panel">面板</h3>
 
 <div class="node-card" id="node-panel">
-<h4><span class="cat" style="background:#4d7380">Panel</span> Panel <small><code>bn_PanelNode</code></small></h4>
-<p>References a mesh object as a panel to be distributed on facades.</p>
+<h4><span class="cat" style="background:#4d7380">面板</span> 面板 <small><code>bn_PanelNode</code></small></h4>
+<p>引用一个网格对象作为面板，将其分布在立面上。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>object</td><td><span class="sock-circle">Object</span></td><td>The panel mesh object (hidden by default)</td></tr>
-  <tr><td>scalable</td><td><span class="sock-diamond">Bool</span></td><td>Allow scaling to fit (default: true, hidden)</td></tr>
-  <tr><td>probability</td><td><span class="sock-diamond">Float</span></td><td>Weight for randomization (0-1, hidden)</td></tr>
-  <tr><td>z_offset</td><td><span class="sock-diamond">Float</span></td><td>Offset perpendicular to facade (hidden)</td></tr>
-  <tr><td>y_offset</td><td><span class="sock-diamond">Float</span></td><td>Vertical offset (hidden)</td></tr>
-  <tr><td>force_width</td><td><span class="sock-diamond">Float</span></td><td>Override panel width (hidden)</td></tr>
-  <tr><td>force_height</td><td><span class="sock-diamond">Float</span></td><td>Override panel height (hidden)</td></tr>
-  <tr><td>lod_model</td><td><span class="sock-circle">Object</span></td><td>Low-detail proxy (hidden)</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>object</td><td><span class="sock-circle">对象</span></td><td>面板网格对象（默认隐藏）</td></tr>
+  <tr><td>scalable</td><td><span class="sock-diamond">布尔</span></td><td>允许缩放以适配（默认 true，隐藏）</td></tr>
+  <tr><td>probability</td><td><span class="sock-diamond">浮点</span></td><td>随机化权重（0-1，隐藏）</td></tr>
+  <tr><td>z_offset</td><td><span class="sock-diamond">浮点</span></td><td>垂直立面方向的偏移（隐藏）</td></tr>
+  <tr><td>y_offset</td><td><span class="sock-diamond">浮点</span></td><td>高度方向偏移（隐藏）</td></tr>
+  <tr><td>force_width</td><td><span class="sock-diamond">浮点</span></td><td>覆盖面板宽度（隐藏）</td></tr>
+  <tr><td>force_height</td><td><span class="sock-diamond">浮点</span></td><td>覆盖面板高度（隐藏）</td></tr>
+  <tr><td>lod_model</td><td><span class="sock-circle">对象</span></td><td>低面代理模型（隐藏）</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-empty-panel">
-<h4><span class="cat" style="background:#4d7380">Panel</span> Empty Panel <small><code>bn_EmptyPanelNode</code></small></h4>
-<p>Creates a procedural empty gap (no geometry). Useful for spacing between panels.</p>
+<h4><span class="cat" style="background:#4d7380">面板</span> 空白面板 <small><code>bn_EmptyPanelNode</code></small></h4>
+<p>创建程序化的空白间隙（无几何体）。用于面板之间的间距。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>width</td><td><span class="sock-diamond">Float</span></td><td>Width of the gap (default: 1.0)</td></tr>
-  <tr><td>height</td><td><span class="sock-diamond">Float</span></td><td>Height of the gap (default: 1.0)</td></tr>
-  <tr><td>scalable</td><td><span class="sock-diamond">Bool</span></td><td>Allow scaling (hidden)</td></tr>
-  <tr><td>y_offset</td><td><span class="sock-diamond">Float</span></td><td>Vertical offset (hidden)</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>width</td><td><span class="sock-diamond">浮点</span></td><td>间隙宽度（默认：1.0）</td></tr>
+  <tr><td>height</td><td><span class="sock-diamond">浮点</span></td><td>间隙高度（默认：1.0）</td></tr>
+  <tr><td>scalable</td><td><span class="sock-diamond">布尔</span></td><td>允许缩放（隐藏）</td></tr>
+  <tr><td>y_offset</td><td><span class="sock-diamond">浮点</span></td><td>高度方向偏移（隐藏）</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-panel-attrs">
-<h4><span class="cat" style="background:#4d7380">Panel</span> Panel Attributes <small><code>bn_PanelAttributesNode</code></small></h4>
+<h4><span class="cat" style="background:#4d7380">面板</span> 面板属性 <small><code>bn_PanelAttributesNode</code></small></h4>
 <table>
-  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
-  <tr><td>index</td><td><span class="sock-diamond">Int</span></td><td>0-based panel position within the floor</td></tr>
+  <tr><th>输出</th><th>类型</th><th>说明</th></tr>
+  <tr><td>index</td><td><span class="sock-diamond">整数</span></td><td>面板在楼层中的 0 基位置</td></tr>
 </table>
-<p><em>No inputs. Reads context during panel placement.</em></p>
+<p><em>无输入。在面板放置期间读取上下文。</em></p>
 </div>
 
 <div class="node-card" id="node-panel-randomize">
-<h4><span class="cat" style="background:#4d7380">Panel</span> Panel Randomize <small><code>bn_PanelRandomizeNode</code></small></h4>
-<p>Randomly selects one panel from multiple inputs per placement slot, weighted by each panel's <code>probability</code>.</p>
+<h4><span class="cat" style="background:#4d7380">面板</span> 面板随机化 <small><code>bn_PanelRandomizeNode</code></small></h4>
+<p>在每个放置位置从多个面板输入中按各自的 <code>probability</code> 加权随机选择一个。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>seed</td><td><span class="sock-diamond">Int</span></td><td>Random seed for reproducibility</td></tr>
-  <tr><td>panel</td><td><span class="sock-circle">Panel</span></td><td>Repeatable — add multiple choices</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>seed</td><td><span class="sock-diamond">整数</span></td><td>随机种子，保证可复现</td></tr>
+  <tr><td>panel</td><td><span class="sock-circle">面板</span></td><td>可重复——添加多个选择</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-mirror-panel">
-<h4><span class="cat" style="background:#4d7380">Panel</span> Mirror Panel <small><code>bn_MirrorPanelNode</code></small></h4>
-<p>Mirrors a panel along X and/or Y axis, with optional normal flip.</p>
+<h4><span class="cat" style="background:#4d7380">面板</span> 镜像面板 <small><code>bn_MirrorPanelNode</code></small></h4>
+<p>沿 X 和/或 Y 轴镜像面板，可同时翻转法线。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>panel</td><td><span class="sock-circle">Panel</span></td><td>The panel to mirror</td></tr>
-  <tr><td>mirror_x</td><td><span class="sock-diamond">Bool</span></td><td>Mirror along X (hidden, default: on)</td></tr>
-  <tr><td>mirror_y</td><td><span class="sock-diamond">Bool</span></td><td>Mirror along Y (hidden)</td></tr>
-  <tr><td>flip_normal</td><td><span class="sock-diamond">Bool</span></td><td>Flip face normals (hidden)</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>panel</td><td><span class="sock-circle">面板</span></td><td>要镜像的面板</td></tr>
+  <tr><td>mirror_x</td><td><span class="sock-diamond">布尔</span></td><td>沿 X 轴镜像（隐藏，默认开启）</td></tr>
+  <tr><td>mirror_y</td><td><span class="sock-diamond">布尔</span></td><td>沿 Y 轴镜像（隐藏）</td></tr>
+  <tr><td>flip_normal</td><td><span class="sock-diamond">布尔</span></td><td>翻转面法线（隐藏）</td></tr>
 </table>
-<p><em>Node label shows <code>[X]</code>, <code>[Y]</code>, or <code>[X Y]</code> based on active mirrors.</em></p>
+<p><em>节点标签根据启用的镜像轴显示 <code>[X]</code>、<code>[Y]</code> 或 <code>[X Y]</code>。</em></p>
 </div>
 
 <div class="node-card" id="node-join-panels">
-<h4><span class="cat" style="background:#4d7380">Panel</span> Join Panels <small><code>bn_JoinPanelsNode</code></small></h4>
-<p>Joins multiple panels horizontally or vertically with alignment options.</p>
+<h4><span class="cat" style="background:#4d7380">面板</span> 合并面板 <small><code>bn_JoinPanelsNode</code></small></h4>
+<p>水平或垂直合并多个面板，支持对齐选项。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>align</td><td><span class="sock-diamond">Enum</span></td><td>RIGHT / TOP / LEFT / BOTTOM</td></tr>
-  <tr><td>panel</td><td><span class="sock-circle">Panel</span></td><td>Repeatable input</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>align</td><td><span class="sock-diamond">枚举</span></td><td>RIGHT（右）/ TOP（上）/ LEFT（左）/ BOTTOM（下）</td></tr>
+  <tr><td>panel</td><td><span class="sock-circle">面板</span></td><td>可重复输入</td></tr>
 </table>
 </div>
 
-<h3 id="cat-roof">Roof</h3>
+<h3 id="cat-roof">屋顶</h3>
 
 <div class="node-card" id="node-roof">
-<h4><span class="cat" style="background:#8c400d">Roof</span> Roof <small><code>bn_RoofNode</code></small></h4>
-<p>Defines the roof type and edge/course treatments.</p>
+<h4><span class="cat" style="background:#8c400d">屋顶</span> 屋顶 <small><code>bn_RoofNode</code></small></h4>
+<p>定义屋顶类型及边缘和铺层处理。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>roof_type</td><td><span class="sock-diamond">Enum</span></td><td>FLAT / SLOPED (hidden, default: FLAT)</td></tr>
-  <tr><td>overhang</td><td><span class="sock-diamond">Float</span></td><td>Roof overhang distance</td></tr>
-  <tr><td>parapet_height</td><td><span class="sock-diamond">Float</span></td><td>Parapet wall height (flat roof only)</td></tr>
-  <tr><td>parapet_thickness</td><td><span class="sock-diamond">Float</span></td><td>Parapet wall thickness (flat roof only, default: 0.2)</td></tr>
-  <tr><td>top</td><td><span class="sock-circle">Edge</span></td><td>Edge treatment for the top ridge</td></tr>
-  <tr><td>bottom</td><td><span class="sock-circle">Edge</span></td><td>Edge treatment for bottom (sloped only)</td></tr>
-  <tr><td>side</td><td><span class="sock-circle">Edge</span></td><td>Edge treatment for gable sides (sloped only)</td></tr>
-  <tr><td>courses</td><td><span class="sock-circle">Course</span></td><td>Surface course layout (sloped only)</td></tr>
-  <tr><td>material</td><td><span class="sock-circle">RoofMaterial</span></td><td>Materials for roof surfaces</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>roof_type</td><td><span class="sock-diamond">枚举</span></td><td>FLAT（平顶）/ SLOPED（坡顶）（隐藏，默认：FLAT）</td></tr>
+  <tr><td>overhang</td><td><span class="sock-diamond">浮点</span></td><td>屋顶挑出距离</td></tr>
+  <tr><td>parapet_height</td><td><span class="sock-diamond">浮点</span></td><td>女儿墙高度（仅平顶）</td></tr>
+  <tr><td>parapet_thickness</td><td><span class="sock-diamond">浮点</span></td><td>女儿墙厚度（仅平顶，默认：0.2）</td></tr>
+  <tr><td>top</td><td><span class="sock-circle">边缘</span></td><td>屋脊顶部边缘处理</td></tr>
+  <tr><td>bottom</td><td><span class="sock-circle">边缘</span></td><td>底部边缘处理（仅坡顶）</td></tr>
+  <tr><td>side</td><td><span class="sock-circle">边缘</span></td><td>山墙侧面边缘处理（仅坡顶）</td></tr>
+  <tr><td>courses</td><td><span class="sock-circle">铺层</span></td><td>面层铺层布局（仅坡顶）</td></tr>
+  <tr><td>material</td><td><span class="sock-circle">屋顶材质</span></td><td>屋顶各面的材质</td></tr>
 </table>
-<p><em>FLAT: shows parapet options. SLOPED: shows courses, bottom, side options.</em></p>
+<p><em>FLAT：显示女儿墙选项。SLOPED：显示铺层、底部和侧面选项。</em></p>
 </div>
 
 <div class="node-card" id="node-roof-material">
-<h4><span class="cat" style="background:#8c400d">Roof</span> Roof Material <small><code>bn_RoofMaterialNode</code></small></h4>
-<p>Assigns materials and UV scales to each roof face category.</p>
+<h4><span class="cat" style="background:#8c400d">屋顶</span> 屋顶材质 <small><code>bn_RoofMaterialNode</code></small></h4>
+<p>为每种屋顶面类别分配材质和 UV 缩放。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>top_material</td><td><span class="sock-circle">Material</span></td><td>Top / flat surface material</td></tr>
-  <tr><td>side_material</td><td><span class="sock-circle">Material</span></td><td>Side / sloped surface material</td></tr>
-  <tr><td>gable_material</td><td><span class="sock-circle">Material</span></td><td>Gable wall material</td></tr>
-  <tr><td>bottom_material</td><td><span class="sock-circle">Material</span></td><td>Bottom surface material</td></tr>
-  <tr><td>top_uv_scale</td><td><span class="sock-diamond">Float</span></td><td>UV scale for top (hidden, default: 1.0)</td></tr>
-  <tr><td>side_uv_scale</td><td><span class="sock-diamond">Float</span></td><td>UV scale for side (hidden, default: 1.0)</td></tr>
-  <tr><td>gable_uv_scale</td><td><span class="sock-diamond">Float</span></td><td>UV scale for gable (hidden, default: 1.0)</td></tr>
-  <tr><td>bottom_uv_scale</td><td><span class="sock-diamond">Float</span></td><td>UV scale for bottom (hidden, default: 1.0)</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>top_material</td><td><span class="sock-circle">材质</span></td><td>顶部/平面材质</td></tr>
+  <tr><td>side_material</td><td><span class="sock-circle">材质</span></td><td>侧面/坡面材质</td></tr>
+  <tr><td>gable_material</td><td><span class="sock-circle">材质</span></td><td>山墙材质</td></tr>
+  <tr><td>bottom_material</td><td><span class="sock-circle">材质</span></td><td>底表面材质</td></tr>
+  <tr><td>top_uv_scale</td><td><span class="sock-diamond">浮点</span></td><td>顶面 UV 缩放（隐藏，默认：1.0）</td></tr>
+  <tr><td>side_uv_scale</td><td><span class="sock-diamond">浮点</span></td><td>侧面 UV 缩放（隐藏，默认：1.0）</td></tr>
+  <tr><td>gable_uv_scale</td><td><span class="sock-diamond">浮点</span></td><td>山墙 UV 缩放（隐藏，默认：1.0）</td></tr>
+  <tr><td>bottom_uv_scale</td><td><span class="sock-diamond">浮点</span></td><td>底面 UV 缩放（隐藏，默认：1.0）</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-roof-attrs">
-<h4><span class="cat" style="background:#8c400d">Roof</span> Roof Attributes <small><code>bn_RoofAttributesNode</code></small></h4>
+<h4><span class="cat" style="background:#8c400d">屋顶</span> 屋顶属性 <small><code>bn_RoofAttributesNode</code></small></h4>
 <table>
-  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
-  <tr><td>index</td><td><span class="sock-diamond">Int</span></td><td>0-based roof area index</td></tr>
-  <tr><td>roof_type</td><td><span class="sock-diamond">Int</span></td><td>0 = FLAT, 1 = SLOPED</td></tr>
-  <tr><td>mat_index</td><td><span class="sock-diamond">Int</span></td><td>Material index of the roof face</td></tr>
+  <tr><th>输出</th><th>类型</th><th>说明</th></tr>
+  <tr><td>index</td><td><span class="sock-diamond">整数</span></td><td>0 基屋顶区域索引</td></tr>
+  <tr><td>roof_type</td><td><span class="sock-diamond">整数</span></td><td>0 = FLAT（平顶），1 = SLOPED（坡顶）</td></tr>
+  <tr><td>mat_index</td><td><span class="sock-diamond">整数</span></td><td>屋顶面的材质索引</td></tr>
 </table>
 </div>
 
-<h3 id="cat-slope">Slope</h3>
+<h3 id="cat-slope">坡面</h3>
 
 <div class="node-card" id="node-roof-slope">
-<h4><span class="cat" style="background:#806633">Slope</span> Roof Slope <small><code>bn_RoofSlopeNode</code></small></h4>
-<p>Defines the course layout on a sloped roof surface — first course at the bottom, fill courses repeated, last course at the top.</p>
+<h4><span class="cat" style="background:#806633">坡面</span> 屋顶坡面 <small><code>bn_RoofSlopeNode</code></small></h4>
+<p>定义斜屋顶面上的铺层布局——底部为首层，填充铺层重复，顶部为末层。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>first</td><td><span class="sock-circle">Course</span></td><td>Bottommost course</td></tr>
-  <tr><td>fill</td><td><span class="sock-circle">Course</span></td><td>Repeated middle courses</td></tr>
-  <tr><td>last</td><td><span class="sock-circle">Course</span></td><td>Topmost course</td></tr>
-  <tr><td>max_height</td><td><span class="sock-diamond">Float</span></td><td>Maximum fill height (default: 0)</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>first</td><td><span class="sock-circle">铺层</span></td><td>最底部的铺层</td></tr>
+  <tr><td>fill</td><td><span class="sock-circle">铺层</span></td><td>重复的中间铺层</td></tr>
+  <tr><td>last</td><td><span class="sock-circle">铺层</span></td><td>最顶部的铺层</td></tr>
+  <tr><td>max_height</td><td><span class="sock-diamond">浮点</span></td><td>最大填充高度（默认：0）</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-roof-course">
-<h4><span class="cat" style="background:#806633">Slope</span> Course <small><code>bn_RoofCourseNode</code></small></h4>
-<p>Defines one horizontal row on a sloped roof surface, similar to a floor on a facade.</p>
+<h4><span class="cat" style="background:#806633">坡面</span> 铺层 <small><code>bn_RoofCourseNode</code></small></h4>
+<p>定义斜屋顶面上的一行水平铺层，类似于立面上的一个楼层。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>height</td><td><span class="sock-diamond">Float</span></td><td>Course height (hidden)</td></tr>
-  <tr><td>scalable</td><td><span class="sock-diamond">Bool</span></td><td>Allow scaling (hidden, default: true)</td></tr>
-  <tr><td>left</td><td><span class="sock-circle">Panel</span></td><td>Left edge panel</td></tr>
-  <tr><td>fill</td><td><span class="sock-circle">Panel</span></td><td>Fill panels</td></tr>
-  <tr><td>right</td><td><span class="sock-circle">Panel</span></td><td>Right edge panel</td></tr>
-  <tr><td>panel_scale</td><td><span class="sock-diamond">Float</span></td><td>Global panel scale (default: 1.0)</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>height</td><td><span class="sock-diamond">浮点</span></td><td>铺层高度（隐藏）</td></tr>
+  <tr><td>scalable</td><td><span class="sock-diamond">布尔</span></td><td>允许缩放（隐藏，默认：true）</td></tr>
+  <tr><td>left</td><td><span class="sock-circle">面板</span></td><td>左边面板</td></tr>
+  <tr><td>fill</td><td><span class="sock-circle">面板</span></td><td>填充面板</td></tr>
+  <tr><td>right</td><td><span class="sock-circle">面板</span></td><td>右边面板</td></tr>
+  <tr><td>panel_scale</td><td><span class="sock-diamond">浮点</span></td><td>全局面板缩放（默认：1.0）</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-join-courses">
-<h4><span class="cat" style="background:#806633">Slope</span> Join Courses <small><code>bn_JoinCourseNode</code></small></h4>
-<p>Combines multiple courses with optional repeat/cycle.</p>
+<h4><span class="cat" style="background:#806633">坡面</span> 合并铺层 <small><code>bn_JoinCourseNode</code></small></h4>
+<p>合并多个铺层，支持可选的重复/循环。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>match_mode</td><td><span class="sock-diamond">Enum</span></td><td>NONE / REPEAT / CYCLE</td></tr>
-  <tr><td>course</td><td><span class="sock-circle">Course</span></td><td>Repeatable input</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>match_mode</td><td><span class="sock-diamond">枚举</span></td><td>NONE（无）/ REPEAT（重复）/ CYCLE（循环）</td></tr>
+  <tr><td>course</td><td><span class="sock-circle">铺层</span></td><td>可重复输入</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-slope-attrs">
-<h4><span class="cat" style="background:#806633">Slope</span> Slope Attributes <small><code>bn_CourseAttributesNode</code></small></h4>
-<p>Queries geometric properties of the current sloped roof surface.</p>
+<h4><span class="cat" style="background:#806633">坡面</span> 坡面属性 <small><code>bn_CourseAttributesNode</code></small></h4>
+<p>查询当前斜屋顶面的几何属性。</p>
 <table>
-  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
-  <tr><td>face_count</td><td><span class="sock-diamond">Int</span></td><td>Number of faces in the slope</td></tr>
-  <tr><td>pitch_angle</td><td><span class="sock-diamond">Float</span></td><td>Slope pitch angle (radians)</td></tr>
-  <tr><td>height</td><td><span class="sock-diamond">Float</span></td><td>Vertical height of the slope</td></tr>
-  <tr><td>length</td><td><span class="sock-diamond">Float</span></td><td>Max horizontal extent</td></tr>
+  <tr><th>输出</th><th>类型</th><th>说明</th></tr>
+  <tr><td>face_count</td><td><span class="sock-diamond">整数</span></td><td>坡面的面数量</td></tr>
+  <tr><td>pitch_angle</td><td><span class="sock-diamond">浮点</span></td><td>坡度倾角（弧度）</td></tr>
+  <tr><td>height</td><td><span class="sock-diamond">浮点</span></td><td>坡面的垂直高度</td></tr>
+  <tr><td>length</td><td><span class="sock-diamond">浮点</span></td><td>最大水平跨度</td></tr>
 </table>
-<p><em>No inputs. Reads context from the current slope during roof execution.</em></p>
+<p><em>无输入。从当前坡面的屋顶执行上下文中读取。</em></p>
 </div>
 
 <div class="node-card" id="node-course-attrs">
-<h4><span class="cat" style="background:#806633">Slope</span> Course Attributes <small><code>bn_CourseIndexNode</code></small></h4>
+<h4><span class="cat" style="background:#806633">坡面</span> 铺层属性 <small><code>bn_CourseIndexNode</code></small></h4>
 <table>
-  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
-  <tr><td>index</td><td><span class="sock-diamond">Int</span></td><td>0-based course index on the slope</td></tr>
+  <tr><th>输出</th><th>类型</th><th>说明</th></tr>
+  <tr><td>index</td><td><span class="sock-diamond">整数</span></td><td>坡面上 0 基铺层索引</td></tr>
 </table>
 </div>
 
-<h3 id="cat-edge">Edge</h3>
+<h3 id="cat-edge">边缘</h3>
 
 <div class="node-card" id="node-roof-edge">
-<h4><span class="cat" style="background:#1a4733">Edge</span> Roof Edge <small><code>bn_RoofEdgeNode</code></small></h4>
-<p>Defines the panel treatment along a roof edge (ridge, eave, gable edge).</p>
+<h4><span class="cat" style="background:#1a4733">边缘</span> 屋顶边缘 <small><code>bn_RoofEdgeNode</code></small></h4>
+<p>定义屋顶边缘（屋脊、屋檐、山墙边缘）上的面板处理。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>left</td><td><span class="sock-circle">Panel</span></td><td>Left end panel</td></tr>
-  <tr><td>fill</td><td><span class="sock-circle">Panel</span></td><td>Repeated fill panels along the edge</td></tr>
-  <tr><td>right</td><td><span class="sock-circle">Panel</span></td><td>Right end panel</td></tr>
-  <tr><td>panel_scale</td><td><span class="sock-diamond">Float</span></td><td>Panel scale factor (default: 1.0)</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>left</td><td><span class="sock-circle">面板</span></td><td>左端面板</td></tr>
+  <tr><td>fill</td><td><span class="sock-circle">面板</span></td><td>沿边缘重复的填充面板</td></tr>
+  <tr><td>right</td><td><span class="sock-circle">面板</span></td><td>右端面板</td></tr>
+  <tr><td>panel_scale</td><td><span class="sock-diamond">浮点</span></td><td>面板缩放系数（默认：1.0）</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-join-edge">
-<h4><span class="cat" style="background:#1a4733">Edge</span> Join Edge <small><code>bn_JoinEdgeNode</code></small></h4>
-<p>Combines multiple edge definitions.</p>
+<h4><span class="cat" style="background:#1a4733">边缘</span> 合并边缘 <small><code>bn_JoinEdgeNode</code></small></h4>
+<p>合并多个边缘定义。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>align</td><td><span class="sock-diamond">Enum</span></td><td>RIGHT / TOP / LEFT / BOTTOM</td></tr>
-  <tr><td>edge</td><td><span class="sock-circle">Edge</span></td><td>Repeatable input</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>align</td><td><span class="sock-diamond">枚举</span></td><td>RIGHT（右）/ TOP（上）/ LEFT（左）/ BOTTOM（下）</td></tr>
+  <tr><td>edge</td><td><span class="sock-circle">边缘</span></td><td>可重复输入</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-edge-attrs">
-<h4><span class="cat" style="background:#1a4733">Edge</span> Edge Attributes <small><code>bn_EdgeAttributesNode</code></small></h4>
+<h4><span class="cat" style="background:#1a4733">边缘</span> 边缘属性 <small><code>bn_EdgeAttributesNode</code></small></h4>
 <table>
-  <tr><th>Output</th><th>Type</th><th>Description</th></tr>
-  <tr><td>length</td><td><span class="sock-diamond">Float</span></td><td>Length of the current edge</td></tr>
+  <tr><th>输出</th><th>类型</th><th>说明</th></tr>
+  <tr><td>length</td><td><span class="sock-diamond">浮点</span></td><td>当前边缘的长度</td></tr>
 </table>
 </div>
 
-<h3 id="cat-utils">Utils</h3>
+<h3 id="cat-utils">工具</h3>
 
 <div class="node-card" id="node-math">
-<h4><span class="cat" style="background:#4d4d4d">Utils</span> Math <small><code>bn_MathNode</code></small></h4>
+<h4><span class="cat" style="background:#4d4d4d">工具</span> 数学 <small><code>bn_MathNode</code></small></h4>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>operation</td><td><span class="sock-diamond">Enum</span></td><td>add / subtract / multiply / divide / remainder</td></tr>
-  <tr><td>val1</td><td><span class="sock-diamond">Float</span></td><td>First operand</td></tr>
-  <tr><td>val2</td><td><span class="sock-diamond">Float</span></td><td>Second operand</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>operation</td><td><span class="sock-diamond">枚举</span></td><td>add（加）/ subtract（减）/ multiply（乘）/ divide（除）/ remainder（取余）</td></tr>
+  <tr><td>val1</td><td><span class="sock-diamond">浮点</span></td><td>第一操作数</td></tr>
+  <tr><td>val2</td><td><span class="sock-diamond">浮点</span></td><td>第二操作数</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-boolean">
-<h4><span class="cat" style="background:#4d4d4d">Utils</span> Boolean Math <small><code>bn_BooleanMathNode</code></small></h4>
+<h4><span class="cat" style="background:#4d4d4d">工具</span> 布尔数学 <small><code>bn_BooleanMathNode</code></small></h4>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>operation</td><td><span class="sock-diamond">Enum</span></td><td>and / or / not</td></tr>
-  <tr><td>val1</td><td><span class="sock-diamond">Bool</span></td><td>First operand</td></tr>
-  <tr><td>val2</td><td><span class="sock-diamond">Bool</span></td><td>Second operand (hidden when operation=not)</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>operation</td><td><span class="sock-diamond">枚举</span></td><td>and（与）/ or（或）/ not（非）</td></tr>
+  <tr><td>val1</td><td><span class="sock-diamond">布尔</span></td><td>第一操作数</td></tr>
+  <tr><td>val2</td><td><span class="sock-diamond">布尔</span></td><td>第二操作数（非运算时隐藏）</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-comparison">
-<h4><span class="cat" style="background:#4d4d4d">Utils</span> Comparison Math <small><code>bn_ComparisonMathNode</code></small></h4>
+<h4><span class="cat" style="background:#4d4d4d">工具</span> 比较数学 <small><code>bn_ComparisonMathNode</code></small></h4>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>operation</td><td><span class="sock-diamond">Enum</span></td><td>equal / is_close / not_equal / greater_than / greater_or_equal / less_than / less_or_equal</td></tr>
-  <tr><td>value1</td><td><span class="sock-diamond">Float</span></td><td>Left side</td></tr>
-  <tr><td>value2</td><td><span class="sock-diamond">Float</span></td><td>Right side</td></tr>
-  <tr><td>tolerance</td><td><span class="sock-diamond">Float</span></td><td>Epsilon for is_close (hidden, default: 0.01)</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>operation</td><td><span class="sock-diamond">枚举</span></td><td>equal（等于）/ is_close（近似）/ not_equal（不等于）/ greater_than（大于）/ greater_or_equal（大于等于）/ less_than（小于）/ less_or_equal（小于等于）</td></tr>
+  <tr><td>value1</td><td><span class="sock-diamond">浮点</span></td><td>左侧值</td></tr>
+  <tr><td>value2</td><td><span class="sock-diamond">浮点</span></td><td>右侧值</td></tr>
+  <tr><td>tolerance</td><td><span class="sock-diamond">浮点</span></td><td>is_close 的容差值（隐藏，默认：0.01）</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-integer">
-<h4><span class="cat" style="background:#4d4d4d">Utils</span> Integer <small><code>bn_IntegerValueNode</code></small></h4>
-<p>Outputs a constant integer value.</p>
+<h4><span class="cat" style="background:#4d4d4d">工具</span> 整数 <small><code>bn_IntegerValueNode</code></small></h4>
+<p>输出一个常量整数值。</p>
 </div>
 
 <div class="node-card" id="node-float">
-<h4><span class="cat" style="background:#4d4d4d">Utils</span> Float <small><code>bn_FloatValueNode</code></small></h4>
-<p>Outputs a constant float value.</p>
+<h4><span class="cat" style="background:#4d4d4d">工具</span> 浮点数 <small><code>bn_FloatValueNode</code></small></h4>
+<p>输出一个常量浮点数值。</p>
 </div>
 
 <div class="node-card" id="node-material-node">
-<h4><span class="cat" style="background:#4d4d4d">Utils</span> Material <small><code>bn_MaterialNode</code></small></h4>
-<p>References a material from the scene for use in other nodes.</p>
+<h4><span class="cat" style="background:#4d4d4d">工具</span> 材质 <small><code>bn_MaterialNode</code></small></h4>
+<p>引用场景中的一个材质，供其他节点使用。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>material</td><td><span class="sock-circle">Material</span></td><td>Material datablock (hidden)</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>material</td><td><span class="sock-circle">材质</span></td><td>材质数据块（隐藏）</td></tr>
 </table>
 </div>
 
 <div class="node-card" id="node-select-input">
-<h4><span class="cat" style="background:#4d4d4d">Utils</span> Select Input <small><code>bn_SelectInputNode</code></small></h4>
-<p>Routes one of N generic inputs to the output based on an index.</p>
+<h4><span class="cat" style="background:#4d4d4d">工具</span> 选择输入 <small><code>bn_SelectInputNode</code></small></h4>
+<p>根据索引将 N 个通用输入之一路由到输出。</p>
 <table>
-  <tr><th>Input</th><th>Type</th><th>Description</th></tr>
-  <tr><td>match_mode</td><td><span class="sock-diamond">Enum</span></td><td>NONE / REPEAT / CYCLE</td></tr>
-  <tr><td>index</td><td><span class="sock-diamond">Int</span></td><td>Which input to select</td></tr>
-  <tr><td>input</td><td><span class="sock-diamond">Input</span></td><td>Repeatable generic input</td></tr>
+  <tr><th>输入</th><th>类型</th><th>说明</th></tr>
+  <tr><td>match_mode</td><td><span class="sock-diamond">枚举</span></td><td>NONE（无）/ REPEAT（重复）/ CYCLE（循环）</td></tr>
+  <tr><td>index</td><td><span class="sock-diamond">整数</span></td><td>选择哪个输入</td></tr>
+  <tr><td>input</td><td><span class="sock-diamond">通用输入</span></td><td>可重复的通用输入</td></tr>
 </table>
 </div>
 
-<h2 id="release-notes">Release Notes</h2>
+<h2 id="release-notes">更新日志</h2>
 
-<h3>V4.0.0 <span class="v4-badge">CURRENT</span></h3>
+<h3>V4.0.0 <span class="v4-badge">当前版本</span></h3>
 <table>
-  <tr><th>Change</th><th>Details</th></tr>
-  <tr><td>Upstream modifier support</td><td>Geometry Nodes and other modifiers before Hostage tree are now evaluated. Building generation uses the fully modified mesh.</td></tr>
-  <tr><td>Multi-face roof support</td><td>Tessellated/curved roof slopes no longer cause errors. TOP edges correctly detected; gable walls properly identified on multi-face geometry.</td></tr>
-  <tr><td>Real-time auto update</td><td>Depsgraph monitoring triggers rebuild when upstream modifiers change. No manual refresh needed.</td></tr>
-  <tr><td>Gizmo fix</td><td>Transform gizmo works correctly even with multiple building style objects in the scene.</td></tr>
-  <tr><td>Modular codebase</td><td>Refactored from single 5000-line file to 15 focused modules.</td></tr>
-  <tr><td>Performance</td><td>Timer interval reduced to 0.1s. Merged duplicate handler traversals. Eliminated eval() usage.</td></tr>
-  <tr><td>Bug fixes</td><td>Fixed bl_label typo, NodeSocket import errors, Facade.do_instance missing method, and various cross-module reference issues.</td></tr>
+  <tr><th>变更</th><th>详情</th></tr>
+  <tr><td>上游修改器支持</td><td>Hostage tree 之前的几何节点和其他修改器现在会被正确评估。建筑生成使用完全修改后的网格。</td></tr>
+  <tr><td>多面屋顶支持</td><td>细分/曲面坡面屋顶不再导致错误。TOP 边缘正确识别；山墙在多面几何体上正确判定。</td></tr>
+  <tr><td>实时自动更新</td><td>依赖图监控在上游修改器变更时自动触发重建，无需手动刷新。</td></tr>
+  <tr><td>变换 Gizmo 修复</td><td>场景中有多个建筑风格对象时变换工具正常工作。</td></tr>
+  <tr><td>模块化代码库</td><td>从 5000 行单文件重构为 15 个专注模块。</td></tr>
+  <tr><td>性能优化</td><td>轮询间隔降至 0.1 秒。合并重复的处理器遍历。消除 eval() 使用。</td></tr>
+  <tr><td>Bug 修复</td><td>修复 bl_label 笔误、NodeSocket 导入错误、Facade.do_instance 缺失方法以及各种跨模块引用问题。</td></tr>
 </table>
 
-<h3>V3.2.0 (Original)</h3>
-<p>Original release by Soluyanov Sergey. Core building nodes system with flat/sloped roof, edge, and course support. Base geometry with facade/floor/panel data structure. Node tree editor with field sockets. Panel randomization and mirroring.</p>
+<h3>V3.2.0（原始版本）</h3>
+<p>Soluyanov Sergey 发布的原始版本。核心建筑节点系统，支持平顶/坡顶、边缘和铺层处理。基础几何体配合立面/楼层/面板数据结构。节点树编辑器支持字段接口。面板随机化和镜像功能。</p>
 
 </main>
 
