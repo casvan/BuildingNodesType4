@@ -22,7 +22,8 @@ from .sockets import (
     RoofMaterialSocket, PanelSocket, FloorSocket, FloatSocket, BoolSocket,
     ObjectSocket, EnumSocket, IntSocket, InputSocket, MaterialSocket
 )
-from .shapes import BaseFacade, Facade, ShapesStack, Panel, EmptyPanel, Course, Floor, PanelShell
+from .shapes import (BaseFacade, Facade, ShapesStack, Panel, EmptyPanel, Course, Floor,
+                     PanelShell, make_iter_mode, join_facades_generic)
 from .building import RoofMaterialBundle, Roof, RoofArea, Building, _apply_material_bundle
 from .exceptions import SizeError
 from .settings import DefaultNodeSettings
@@ -122,16 +123,7 @@ class JoinEdgeNode(BaseNode, Node):
                 if not panel:
                     continue
                 align = inputs.align(facade)
-                if not shell.has_sub_panels():
-                    shell.add_panel(panel, Vector((0, 0)))
-                elif align == 'RIGHT':
-                    shell.add_panel(panel, Vector((shell.size.x / 2 + panel.size.x / 2, 0)))
-                elif align == 'TOP':
-                    shell.add_panel(panel, Vector((0, shell.size.y / 2 + panel.size.y / 2)))
-                elif align == 'LEFT':
-                    shell.add_panel(panel, Vector((-shell.size.x / 2 + -panel.size.x / 2, 0)))
-                elif align == 'BOTTOM':
-                    shell.add_panel(panel, Vector((0, -shell.size.y / 2 + -panel.size.y / 2)))
+                shell.add_aligned(panel, align)
             if shell.has_sub_panels():
                 return shell
         return edge_gen
@@ -566,18 +558,7 @@ class JoinPanelsNode(BaseNode, Node):
                     continue
 
                 align = inputs.align(facade)
-                if shell.size == Vector((0, 0)):
-                    shell.add_panel(panel, Vector((0, 0)))
-                elif align == 'RIGHT':
-                    shell.add_panel(panel, Vector((shell.size.x / 2 + panel.size.x / 2, 0)))
-                elif align == 'TOP':
-                    shell.add_panel(panel, Vector((0, shell.size.y / 2 + panel.size.y / 2)))
-                elif align == 'LEFT':
-                    shell.add_panel(panel, Vector((-shell.size.x / 2 + -panel.size.x / 2, 0)))
-                elif align == 'BOTTOM':
-                    shell.add_panel(panel, Vector((0, -shell.size.y / 2 + -panel.size.y / 2)))
-                else:
-                    raise TypeError
+                shell.add_aligned(panel, align)
 
             if shell.has_sub_panels():
                 return shell
@@ -695,30 +676,7 @@ class JoinFloorsNode(BaseNode, Node):
     @staticmethod
     def execute(inputs: Inputs, props):
         def join_floors(base: BaseFacade):
-            facade = Facade(base.request_size.y)
-            fac_funcs = list(filter(bool, reversed(inputs[inputs._fields.index('floor'): -1])))
-            mode = inputs.match_mode(base)
-            iter_funcs = {'NONE': iter, 'REPEAT': lambda a: chain(a, repeat(a[-1], 1000)), 'CYCLE': cycle}
-            direction = inputs.direction(base)
-
-            for fac_func in iter_funcs[mode](fac_funcs if direction == 'VERTICAL' else fac_funcs[::-1]):
-                cur_len = facade.floors_stack and facade.floors_stack[0].panels_stack.width or 0
-                cur_size = Vector((0, facade.floors_stack.width)) if direction == 'VERTICAL' else Vector((cur_len, 0))
-                with base.size_context(base.request_size - cur_size):
-                    sub_f: Facade = fac_func(base)
-                if not sub_f.floors_stack:
-                    break
-                try:
-                    if direction == 'VERTICAL':
-                        facade.join_along_y(sub_f)
-                    else:
-                        facade.join_along_x(sub_f, base.request_size.x)
-                except IndexError:
-                    break
-
-            if facade.floors_stack.is_full:
-                facade.floors_stack.fit_scale()
-            return facade
+            return join_facades_generic(base, inputs, 'floor', track_empty=False)
         return join_floors
 
 
@@ -742,39 +700,7 @@ class JoinFacadesNode(BaseNode, Node):
     @staticmethod
     def execute(inputs: Inputs, props):
         def join_facades(base: BaseFacade):
-            facade = Facade(base.request_size.y)
-            fac_funcs = list(filter(bool, reversed(inputs[inputs._fields.index('facade'): -1])))
-            mode = inputs.match_mode(base)
-            iter_funcs = {'NONE': iter, 'REPEAT': lambda a: chain(a, repeat(a[-1], 1000)), 'CYCLE': cycle}
-            direction = inputs.direction(base)
-            is_empty = {f: False for f in fac_funcs}
-
-            for fac_func in iter_funcs[mode](fac_funcs if direction == 'VERTICAL' else fac_funcs[::-1]):
-                cur_len = facade.floors_stack and facade.floors_stack[0].panels_stack.width or 0
-                cur_size = Vector((0, facade.floors_stack.width)) if direction == 'VERTICAL' else Vector((cur_len, 0))
-
-                # facade always returns at list one floor even if the height of a base facade is 0
-                if direction == 'VERTICAL' and isclose(base.request_size.y - cur_size.y, 0, abs_tol=0.001):
-                    break
-                with base.size_context(base.request_size - cur_size):
-                    sub_f: Facade = fac_func(base)
-
-                # break if all facades are empty
-                if not sub_f.floors_stack:
-                    is_empty[fac_func] = True
-                    if all(is_empty.values()):
-                        break
-                try:
-                    if direction == 'VERTICAL':
-                        facade.join_along_y(sub_f)
-                    else:
-                        facade.join_along_x(sub_f, base.request_size.x)
-                except IndexError:
-                    break
-
-            if facade.floors_stack.is_full:
-                facade.floors_stack.fit_scale()
-            return facade
+            return join_facades_generic(base, inputs, 'facade', track_empty=True)
         return join_facades
 
 
@@ -973,13 +899,8 @@ class SlopeAttributesNode(BaseNode, Node):
             pts = [(v.co.x, v.co.y) for f in base.faces for v in f.verts if base.face_types.get(f) == 'SLOPE']
             if not pts:
                 return 0.0
-            max_dist = 0.0
-            for i in range(len(pts)):
-                for j in range(i + 1, len(pts)):
-                    d = (pts[i][0] - pts[j][0]) ** 2 + (pts[i][1] - pts[j][1]) ** 2
-                    if d > max_dist:
-                        max_dist = d
-            return math.sqrt(max_dist)
+            xs, ys = zip(*pts)
+            return math.sqrt((max(xs) - min(xs)) ** 2 + (max(ys) - min(ys)) ** 2)
 
         return face_count, pitch_angle, slope_height, slope_length
 
@@ -1031,8 +952,8 @@ class MathNode(BaseNode, Node):
             'add': lambda v1, v2: v1 + v2,
             'subtract': lambda v1, v2: v1 - v2,
             'multiply': lambda v1, v2: v1 * v2,
-            'divide': lambda v1, v2: v1 / v2,
-            'remainder': lambda v1, v2: v1 % v2,
+            'divide': lambda v1, v2: v1 / v2 if v2 != 0 else 0.0,
+            'remainder': lambda v1, v2: v1 % v2 if v2 != 0 else 0.0,
         }
 
         def math(facade):

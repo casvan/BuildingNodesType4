@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from collections import defaultdict
+from collections import defaultdict, namedtuple
 from itertools import count, chain, cycle, repeat, accumulate
 from math import isclose, inf
 from typing import Optional, Iterable, Iterator
@@ -12,7 +12,13 @@ import numpy as np
 from bmesh.types import BMFace, BMLoop, BMVert, BMEdge, BMesh
 from mathutils import Vector
 
-from .shapes import DistSlice, Panel, BaseFacade, Floor, ShapesStack, Course
+from .shapes import DistSlice, Panel, BaseFacade, Floor, ShapesStack, Course, fill_and_instance_stack
+from .constants import Tolerance, Limits
+
+_SlopeUVPlane = namedtuple('_SlopeUVPlane', [
+    'u_dir', 'v_dir', 'n', 'd', 'v_min', 'v_range',
+    'u_min_b', 'u_max_b', 'u_min_t', 'u_max_t'
+])
 
 
 class RoofMaterialBundle:
@@ -56,7 +62,8 @@ def _pick_extruded_face(geom, original):
             try:
                 if f.normal.dot(original.normal) > 0.9:
                     return f
-            except Exception:
+            except (ValueError, RuntimeError):
+                # Degenerate face normal, skip this face
                 pass
     return picked
 
@@ -121,77 +128,29 @@ class Roof:
 
         temp_base = BaseFacade(base.index, Vector((edge_len, 1.0)), base.material_index, z)
 
-        pan_stack: ShapesStack[Panel] = ShapesStack(edge_len)
+        edge_height_cache = []
 
-        def _add_panel(p):
-            p.scale *= Vector((panel_scale_val, panel_scale_val))
-            if swap_axis:
-                p.axis_swapped = True
-            pan_stack.append(p, throw_error=False)
-
-        temp_base.cur_panel_ind = 0
-        if left_panel := edge_gen(temp_base, 'left'):
-            _add_panel(left_panel)
-        last_panel = None
-        temp_base.cur_panel_ind = 0
-        if right_panel := edge_gen(temp_base, 'right'):
-            _add_panel(right_panel)
-            last_panel = right_panel
-        if not pan_stack.is_full:
-            ind = 0
-            for _ in range(10000):
-                temp_base.cur_panel_ind = ind
-                panel = edge_gen(temp_base, 'fill')
-                if panel is None:
-                    break
-                if isclose(panel.size.x, 0, abs_tol=0.001):
-                    raise RuntimeError("The width of some panel is too small")
-                panel.scale *= Vector((panel_scale_val, panel_scale_val))
-                if swap_axis:
-                    panel.axis_swapped = True
-                try:
-                    if last_panel:
-                        pan_stack.insert(-1, panel)
+        def z_scale_fn(panel, panels):
+            if not edge_height_cache:
+                edge_height = self.parapet_height
+                if edge_height < 0.001:
+                    if swap_axis:
+                        edge_height = max(p.size.x for p in panels) if panels else 1.0
                     else:
-                        pan_stack.append(panel)
-                except IndexError:
-                    break
-                ind += 1
-
-        if not pan_stack:
-            return
-
-        if pan_stack.is_full:
-            pan_stack.fit_scale()
-
-        panels = list(pan_stack)
-
-        edge_height = self.parapet_height
-        if edge_height < 0.001:
-            if swap_axis:
-                edge_height = max(p.size.x for p in panels) if panels else 1.0
-            else:
-                edge_height = max(p.size.y for p in panels) if panels else 1.0
-        width = sum(p.stack_size for p in panels)
-        scalable_width = sum(p.stack_size for p in panels if p.is_scalable)
-        xy_factor = (edge_len - (width - scalable_width)) / scalable_width if scalable_width > 0.0001 else 1.0
-
-        xy_shift = 0.0
-        for panel in panels:
-            p_xy_factor = xy_factor if panel.is_scalable else 1.0
-            size_x = panel.stack_size * p_xy_factor
-
+                        edge_height = max(p.size.y for p in panels) if panels else 1.0
+                edge_height_cache.append(edge_height)
+            edge_height = edge_height_cache[0]
             if panel.axis_swapped:
-                z_scale = edge_height / panel.size.x if panel.size.x > 0.001 else 1.0
-                xy_shift += size_x / 2
-                panel.do_instance(build, p1 + direction * xy_shift,
-                                  Vector((z_scale, p_xy_factor)), outward_normal, direction)
-            else:
-                z_scale = edge_height / panel.size.y if panel.size.y > 0.001 else 1.0
-                xy_shift += size_x / 2
-                panel.do_instance(build, p1 + direction * xy_shift,
-                                  Vector((p_xy_factor, z_scale)), outward_normal, direction)
-            xy_shift += size_x / 2
+                return edge_height / panel.size.x if panel.size.x > 0.001 else 1.0
+            return edge_height / panel.size.y if panel.size.y > 0.001 else 1.0
+
+        fill_and_instance_stack(
+            build, edge_len, p1, direction, outward_normal, z_scale_fn,
+            base=temp_base, panel_scale=panel_scale_val, swap_axis=swap_axis,
+            left_fn=lambda b: edge_gen(b, 'left'),
+            right_fn=lambda b: edge_gen(b, 'right'),
+            fill_fn=lambda b: edge_gen(b, 'fill'),
+        )
 
     def do_instance(self, build, base: RoofArea):
         Geometry.classify_roof_faces(base)
@@ -273,7 +232,8 @@ class Roof:
                     tri_verts = [roof_bm.verts.new(v.co) for v in tri.verts]
                     try:
                         fm = roof_bm.faces.new(tri_verts)
-                        face_map[f] = fm
+                        if f not in face_map:
+                            face_map[f] = fm
                     except (ValueError, TypeError):
                         pass
                 tmp_bm.free()
@@ -350,46 +310,57 @@ class Roof:
                     if abs(f0.normal.dot(f1.normal)) > 0.98:
                         dissolve_edges.add(bm_edge)
 
+        _dissolve_ok = True
         if dissolve_edges:
+            _dissolve_ok = False
             try:
                 bmesh.ops.dissolve_edges(
                     roof_bm, edges=list(dissolve_edges),
                     use_verts=False, use_face_split=False)
                 roof_bm.faces.ensure_lookup_table()
                 roof_bm.verts.ensure_lookup_table()
-            except Exception:
-                pass
+                _dissolve_ok = True
+            except (RuntimeError, ValueError):
+                print("Building Nodes: dissolve_edges failed, skipping face_map rebuild")
 
-        # Rebuild face_map entries that were dissolved into larger faces
-        # Determine remaining valid faces and new merged faces
-        valid_bm_faces = {f for f in bm_slope.values() if f.is_valid}
-        for orig_f, bm_f in list(bm_slope.items()):
-            if not bm_f.is_valid:
-                # Find the merged parent face (new face not previously mapped)
-                merged = None
-                for bm_f2 in roof_bm.faces:
-                    if bm_f2 not in bm_slope.values() and bm_f2 not in face_map.values():
-                        if getattr(bm_f2, 'normal', None) is not None:
-                            if bm_f2.normal.dot(orig_f.normal) > 0.98:
+        if _dissolve_ok:
+            # Rebuild face_map entries that were dissolved into larger faces
+            # Pre-build sets for O(1) membership tests (avoids O(n²) repeated list construction)
+            bm_slope_set = set(bm_slope.values())
+            face_map_set = set(face_map.values())
+            valid_bm_faces = {f for f in bm_slope_set if f.is_valid}
+            for orig_f, bm_f in list(bm_slope.items()):
+                if not bm_f.is_valid:
+                    # Get original face's bmesh verts for vertex-based matching
+                    orig_bm_verts = set(vert_map.get(v) for v in orig_f.verts if v in vert_map)
+                    # Find the merged parent face (new face not previously mapped)
+                    merged = None
+                    for bm_f2 in roof_bm.faces:
+                        if bm_f2 not in bm_slope_set and bm_f2 not in face_map_set:
+                            # Primary: vertex containment (dissolved face's verts ⊆ merged face's verts)
+                            if orig_bm_verts and orig_bm_verts.issubset(bm_f2.verts):
                                 merged = bm_f2
                                 break
-                if merged is None and valid_bm_faces:
-                    # Fallback: use any valid remaining face with matching normal
-                    for bm_f2 in valid_bm_faces:
-                        if getattr(bm_f2, 'normal', None) is not None:
-                            if bm_f2.normal.dot(orig_f.normal) > 0.98:
-                                merged = bm_f2
-                                break
-                if merged is not None:
-                    face_map[orig_f] = merged
+                            # Fallback: normal match
+                            if getattr(bm_f2, 'normal', None) is not None:
+                                if bm_f2.normal.dot(orig_f.normal) > 0.98:
+                                    merged = bm_f2
+                                    break
+                    if merged is None and valid_bm_faces:
+                        # Fallback: use any valid remaining face with matching normal
+                        for bm_f2 in valid_bm_faces:
+                            if getattr(bm_f2, 'normal', None) is not None:
+                                if bm_f2.normal.dot(orig_f.normal) > 0.98:
+                                    merged = bm_f2
+                                    break
+                    if merged is not None:
+                        face_map[orig_f] = merged
 
-        # Reclassify roof faces after merging
-        Geometry.classify_roof_faces(roof_area)
-        Geometry.classify_roof_edges(roof_area)
+            # Reclassify roof faces after merging
+            Geometry.classify_roof_faces(roof_area)
+            Geometry.classify_roof_edges(roof_area)
 
     def _build_sloped_structure(self, roof_area, vert_map, face_map, face_groups, build):
-        import math
-
         for f, ftype in roof_area.face_types.items():
             bm_face = face_map[f]
             if ftype == 'SLOPE':
@@ -401,6 +372,14 @@ class Roof:
         base_z = min(v.z for v in all_verts)
         outer_normal = roof_area.face.normal.normalized().copy()
 
+        self._apply_overhang(roof_area, vert_map)
+        self._place_top_edge(roof_area, vert_map, build)
+        self._place_bottom_edge(roof_area, vert_map, build, outer_normal, base_z)
+        self._place_side_edge(roof_area, vert_map, build, outer_normal)
+        self._create_bottom_faces(roof_area, vert_map, build, face_groups)
+
+    def _apply_overhang(self, roof_area, vert_map):
+        """Apply overhang to bottom edge vertices, projecting outward."""
         if abs(self.overhang) > 0.001:
             bottom_vert_to_out_dir: dict[BMVert, Vector] = {}
             for e, etype in roof_area.edge_types.items():
@@ -433,6 +412,8 @@ class Roof:
             for bmv, out_dir in bottom_vert_to_out_dir.items():
                 bmv.co += out_dir * self.overhang
 
+    def _place_top_edge(self, roof_area, vert_map, build):
+        """Place panels along top (ridge) edges."""
         if self._has_edge(self.top):
             for e, etype in roof_area.edge_types.items():
                 if etype != 'TOP':
@@ -445,6 +426,8 @@ class Roof:
                 ridge_normal = Vector((-direction.y, direction.x, 0)).normalized()
                 self._place_edge_panels(self.top, p1, p2, ridge_normal, build, roof_area, p1.z)
 
+    def _place_bottom_edge(self, roof_area, vert_map, build, outer_normal, base_z):
+        """Place panels along bottom (eave) edges."""
         if self._has_edge(self.bottom):
             for e, etype in roof_area.edge_types.items():
                 if etype != 'BOTTOM':
@@ -463,6 +446,8 @@ class Roof:
                         bottom_normal = -bottom_normal
                     self._place_edge_panels(self.bottom, p1, p2, bottom_normal, build, roof_area, base_z)
 
+    def _place_side_edge(self, roof_area, vert_map, build, outer_normal):
+        """Place panels along side (gable) edges."""
         if self._has_edge(self.side):
             for e, etype in roof_area.edge_types.items():
                 if etype != 'SIDE':
@@ -490,6 +475,8 @@ class Roof:
                 mid_z = (p1.z + p2.z) / 2
                 self._place_edge_panels(self.side, p1, p2, side_normal, build, roof_area, mid_z, swap_axis=True)
 
+    def _create_bottom_faces(self, roof_area, vert_map, build, face_groups):
+        """Create bottom cap faces for the roof structure."""
         bottom_edges = [e for e, etype in roof_area.edge_types.items() if etype == 'BOTTOM']
         if bottom_edges:
             bottom_verts = set()
@@ -542,18 +529,28 @@ class Roof:
         if self.courses_stack is None:
             return
 
-        # Collect all SLOPE faces as a connected surface group
         slope_faces = [(f, ftype) for f, ftype in roof_area.face_types.items()
                        if ftype == 'SLOPE']
         if not slope_faces:
             return
 
+        uv_plane = self._compute_slope_uv_plane(slope_faces, vert_map)
+        if uv_plane is None:
+            return
+
+        course_stack = self._build_course_stack(uv_plane.v_range, roof_area)
+        if course_stack is None:
+            return
+
+        self._instance_courses(course_stack, uv_plane, roof_area, build)
+
+    def _compute_slope_uv_plane(self, slope_faces, vert_map):
         # Compute dominant normal (average of all slope face normals)
         avg_normal = Vector((0, 0, 0))
         for f, _ in slope_faces:
             avg_normal += f.normal
         if avg_normal.length < 0.001:
-            return
+            return None
         avg_normal.normalize()
 
         up = Vector((0, 0, 1))
@@ -580,12 +577,12 @@ class Roof:
                     bottom_uv_pts.append(uv)
 
         if not all_v_vals:
-            return
+            return None
         v_min = min(all_v_vals)
         v_max = max(all_v_vals)
         v_range = v_max - v_min
         if v_range < 0.001:
-            return
+            return None
 
         max_height = getattr(self.courses_stack, '_max_height', 0.0)
         if max_height > 0.001:
@@ -604,13 +601,17 @@ class Roof:
         p0 = (vert_map.get(rep_f.verts[0], rep_f.verts[0]) if vert_map else rep_f.verts[0]).co
         d = -n.dot(p0)
 
+        return _SlopeUVPlane(u_dir, v_dir, n, d, v_min, v_range,
+                             u_min_b, u_max_b, u_min_t, u_max_t)
+
+    def _build_course_stack(self, v_range, roof_area):
         first_courses = getattr(self.courses_stack, '_first_courses', [])
         fill_fn = getattr(self.courses_stack, '_fill_fn', None)
         last_courses = getattr(self.courses_stack, '_last_courses', [])
         match_mode = getattr(self.courses_stack, '_match_mode', 'NONE')
 
         if not first_courses and not fill_fn and not last_courses:
-            return
+            return None
 
         def _prep_course(course):
             if course.height < 0.001 and course.fill_fn:
@@ -628,9 +629,8 @@ class Roof:
                 break
 
         if not course_stack.is_full and fill_fn:
-            from itertools import chain, repeat, cycle
-            iter_funcs = {'NONE': iter, 'REPEAT': lambda a: chain(a, repeat(a[-1], 1000)), 'CYCLE': cycle}
-            for _ in range(10000):
+            from .shapes import make_iter_mode
+            for _ in range(Limits.FILL_MAX_ITER):
                 fill_input = fill_fn(roof_area)
                 if not fill_input:
                     break
@@ -638,7 +638,7 @@ class Roof:
                 if not fill_courses:
                     break
                 added = 0
-                for course in iter_funcs[match_mode](fill_courses):
+                for course in make_iter_mode(match_mode, fill_courses):
                     if _prep_course(course):
                         course_stack.append(course, throw_error=False)
                         added += 1
@@ -654,11 +654,14 @@ class Roof:
                 course_stack.append(course, throw_error=False)
 
         if not course_stack:
-            return
+            return None
 
         if course_stack.is_full:
             course_stack.fit_scale()
 
+        return course_stack
+
+    def _instance_courses(self, course_stack, uv_plane, roof_area, build):
         z_shift = 0.0
         course_ind = 0
 
@@ -667,16 +670,16 @@ class Roof:
             course_ind += 1
             size = course.stack_size
             z_shift += size / 2
-            v_pos = v_min + z_shift
-            t = z_shift / v_range if v_range > 0.001 else 0
-            u_min_cur = u_min_b + (u_min_t - u_min_b) * t
-            u_max_cur = u_max_b + (u_max_t - u_max_b) * t
+            v_pos = uv_plane.v_min + z_shift
+            t = z_shift / uv_plane.v_range if uv_plane.v_range > 0.001 else 0
+            u_min_cur = uv_plane.u_min_b + (uv_plane.u_min_t - uv_plane.u_min_b) * t
+            u_max_cur = uv_plane.u_max_b + (uv_plane.u_max_t - uv_plane.u_max_b) * t
             u_span_cur = u_max_cur - u_min_cur
             if u_span_cur < 0.001:
                 z_shift += size / 2
                 continue
-            pos = u_min_cur * u_dir + v_pos * v_dir - d * n
-            course.do_instance(build, pos, u_dir, n, u_span_cur, roof_area)
+            pos = u_min_cur * uv_plane.u_dir + v_pos * uv_plane.v_dir - uv_plane.d * uv_plane.n
+            course.do_instance(build, pos, uv_plane.u_dir, uv_plane.n, u_span_cur, roof_area)
             z_shift += size / 2
 
 
@@ -695,9 +698,12 @@ class Roof:
 
         # D) outer vertical walls → wall
         for i in range(n):
-            f = bm.faces.new((boundary_verts[i], boundary_verts[(i + 1) % n],
-                          top_outer[(i + 1) % n], top_outer[i]))
-            face_groups['bottom'].append(f)
+            try:
+                f = bm.faces.new((boundary_verts[i], boundary_verts[(i + 1) % n],
+                              top_outer[(i + 1) % n], top_outer[i]))
+                face_groups['bottom'].append(f)
+            except (ValueError, TypeError):
+                continue
 
         center = sum((v.co for v in top_outer), Vector()) / n
 
@@ -710,19 +716,28 @@ class Roof:
             top_inner.append(bm.verts.new(v.co + to_center * thick))
 
         for i in range(n):
-            f = bm.faces.new((top_outer[i], top_outer[(i + 1) % n],
-                          top_inner[(i + 1) % n], top_inner[i]))
-            face_groups['bottom'].append(f)
+            try:
+                f = bm.faces.new((top_outer[i], top_outer[(i + 1) % n],
+                              top_inner[(i + 1) % n], top_inner[i]))
+                face_groups['bottom'].append(f)
+            except (ValueError, TypeError):
+                continue
 
         inner_bottom = [bm.verts.new(Vector((v.co.x, v.co.y, roof_z))) for v in top_inner]
 
         for i in range(n):
-            f = bm.faces.new((top_inner[i], top_inner[(i + 1) % n],
-                          inner_bottom[(i + 1) % n], inner_bottom[i]))
-            face_groups['bottom'].append(f)
+            try:
+                f = bm.faces.new((top_inner[i], top_inner[(i + 1) % n],
+                              inner_bottom[(i + 1) % n], inner_bottom[i]))
+                face_groups['bottom'].append(f)
+            except (ValueError, TypeError):
+                continue
 
-        fb = bm.faces.new(inner_bottom)
-        face_groups['bottom'].append(fb)
+        try:
+            fb = bm.faces.new(inner_bottom)
+            face_groups['bottom'].append(fb)
+        except (ValueError, TypeError):
+            pass
 
 
 
@@ -751,7 +766,7 @@ class Building:
         return new_idx
 
     @property
-    def roof_faces(self):
+    def roof_faces(self) -> list:
         """Return all faces that belong to the roof area.
         
         Vertical faces with 4+ vertices were historically excluded as
@@ -790,7 +805,7 @@ class Building:
         return roof_edge_count >= 2
 
     @property
-    def roof_areas(self):
+    def roof_areas(self) -> list:
         areas, _ = Geometry.group_roof_faces(self.roof_faces)
         return areas
 
@@ -899,6 +914,11 @@ class GridCell:
         self._row_range: slice = row_range
         self._col_range: slice = col_range
 
+    @staticmethod
+    def can_create(grid: 'CentredMeshGrid', row_range: slice, col_range: slice) -> bool:
+        """Check if a GridCell can be created without empty cells in the range."""
+        return -1 not in grid.cell_data[row_range, col_range]
+
     @property
     def x_range(self) -> DistSlice:
         return DistSlice(self._grid.cum_size_x[self._col_range.start], self._grid.cum_size_x[self._col_range.stop])
@@ -925,20 +945,16 @@ class GridCell:
 
     def join_up(self) -> GridCell:
         if not self.is_top:
-            try:
-                new_row_range = slice(self._row_range.start, self._row_range.stop+1)
+            new_row_range = slice(self._row_range.start, self._row_range.stop+1)
+            if GridCell.can_create(self._grid, new_row_range, self._col_range):
                 return GridCell(self._grid, new_row_range, self._col_range)
-            except TypeError:
-                pass
         raise RuntimeError(f"Up row can't be appended")
 
     def join_right(self) -> GridCell:
         if not self.is_right:
-            try:
-                new_col_range = slice(self._col_range.start, self._col_range.stop+1)
+            new_col_range = slice(self._col_range.start, self._col_range.stop+1)
+            if GridCell.can_create(self._grid, self._row_range, new_col_range):
                 return GridCell(self._grid, self._row_range, new_col_range)
-            except TypeError:
-                pass
         raise RuntimeError(f"Right column can't be appended")
 
     def fit_to_shape(self, floors: ShapesStack[Floor]) -> Optional[GridCell]:
@@ -1063,9 +1079,9 @@ class CentredMeshGrid:
     """
 
     def __init__(self):
-        self.cell_data: np.array[int] = np.full((100, 100), -1)
-        self.size_x = np.full(100, -1.0)
-        self.size_y = np.full(100, -1.0)
+        self.cell_data: np.array[int] = np.full((Limits.GRID_SIZE, Limits.GRID_SIZE), -1)
+        self.size_x = np.full(Limits.GRID_SIZE, -1.0)
+        self.size_y = np.full(Limits.GRID_SIZE, -1.0)
 
         self._center_row = 50
         self._center_col = 50
@@ -1077,6 +1093,8 @@ class CentredMeshGrid:
         if self.cum_size_x is not None:
             raise RuntimeError("Can't add new items to initialized grid")
         grid_pos = self._to_ind(cord)
+        if not (0 <= grid_pos[0] < Limits.GRID_SIZE and 0 <= grid_pos[1] < Limits.GRID_SIZE):
+            raise IndexError(f"Building mesh grid exceeds {Limits.GRID_SIZE}x{Limits.GRID_SIZE} cell limit at ({grid_pos[0]}, {grid_pos[1]})")
         self.cell_data[grid_pos] = face_ind
         self.size_x[grid_pos[1]] = size.x
         self.size_y[grid_pos[0]] = size.y

@@ -204,7 +204,7 @@ class GeometryTreeInterface:
                 try:
                     self._mod[f"{identifier}_use_attribute"] = True
                     self._mod[f"{identifier}_attribute_name"] = attr_name
-                except Exception:
+                except (TypeError, AttributeError):
                     pass
 
         hidden_names = {

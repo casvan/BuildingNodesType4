@@ -2,14 +2,29 @@ import bisect
 import math
 from abc import ABC, abstractmethod
 from contextlib import contextmanager
-from itertools import accumulate
+from itertools import accumulate, chain, repeat, cycle
 from math import isclose, inf
-from typing import Optional, Union, TypeVar, Generic, Iterable, Iterator, overload
+from typing import Optional, Union, TypeVar, Generic, Iterable, Iterator, overload, Callable
 
 import bpy
 from mathutils import Vector
 
 from .exceptions import SizeError
+from .constants import Tolerance, Limits
+
+
+def make_iter_mode(mode: str, items: list):
+    """Create an iterator based on the match mode.
+
+    NONE: iterate once. REPEAT: repeat last item. CYCLE: cycle indefinitely.
+    """
+    if mode == 'NONE':
+        return iter(items)
+    elif mode == 'REPEAT':
+        return chain(items, repeat(items[-1], 1000))
+    elif mode == 'CYCLE':
+        return cycle(items)
+    raise ValueError(f"Unknown iter mode: {mode}")
 
 
 class DistSlice:
@@ -136,6 +151,7 @@ class EmptyPanel(Panel):
         ep.scale = self.scale.copy()
         ep.probability = self.probability
         ep.is_scalable = self.is_scalable
+        ep.is_mirrored = self.is_mirrored
         ep.mirror_x = self.mirror_x
         ep.mirror_y = self.mirror_y
         ep.z_offset = self.z_offset
@@ -183,61 +199,14 @@ class Course(Shape):
         if u_span < 0.001:
             return
 
-        pan_stack = ShapesStack(u_span)
-        last_panel = None
+        def z_scale_fn(panel, panels):
+            return self.height / panel.size.y if panel.size.y > 0.001 else 1.0
 
-        if self.left_fn:
-            base.cur_panel_ind = 0
-            if panel := self.left_fn(base):
-                panel.scale *= Vector((self.panel_scale, self.panel_scale))
-                pan_stack.append(panel, throw_error=False)
-
-        if self.right_fn:
-            base.cur_panel_ind = 0
-            if panel := self.right_fn(base):
-                panel.scale *= Vector((self.panel_scale, self.panel_scale))
-                last_panel = panel
-                pan_stack.append(panel, throw_error=False)
-
-        if not pan_stack.is_full and self.fill_fn:
-            ind = 0
-            for _ in range(10000):
-                base.cur_panel_ind = ind
-                panel = self.fill_fn(base)
-                if panel is None:
-                    break
-                if isclose(panel.size.x, 0, abs_tol=0.001):
-                    raise RuntimeError("The width of some panel is too small")
-                panel.scale *= Vector((self.panel_scale, self.panel_scale))
-                try:
-                    if last_panel:
-                        pan_stack.insert(-1, panel)
-                    else:
-                        pan_stack.append(panel)
-                except IndexError:
-                    break
-                ind += 1
-
-        if not pan_stack._shapes:
-            return
-
-        if pan_stack.is_full:
-            pan_stack.fit_scale()
-
-        panels = pan_stack._shapes
-        width = sum(p.stack_size for p in panels)
-        scalable_width = sum(p.stack_size for p in panels if p.is_scalable)
-        xy_factor = (u_span - (width - scalable_width)) / scalable_width if scalable_width > 0.0001 else 1.0
-
-        xy_shift = 0.0
-        for panel in panels:
-            p_xy_factor = xy_factor if panel.is_scalable else 1.0
-            size_x = panel.stack_size * p_xy_factor
-            z_scale = self.height / panel.size.y if panel.size.y > 0.001 else 1.0
-            xy_shift += size_x / 2
-            panel.do_instance(build, start + u_dir * xy_shift,
-                              Vector((p_xy_factor, z_scale)), normal, u_dir)
-            xy_shift += size_x / 2
+        fill_and_instance_stack(
+            build, u_span, start, u_dir, normal, z_scale_fn,
+            base=base, panel_scale=self.panel_scale,
+            left_fn=self.left_fn, right_fn=self.right_fn, fill_fn=self.fill_fn,
+        )
 
 
 class PanelShell(Shape):
@@ -286,6 +255,28 @@ class PanelShell(Shape):
         new_center = Geometry.get_bounding_center([min_v, max_v])
         self._sub_positions = [p - new_center for p in self._sub_positions]
         self.size = max_v - min_v
+
+    def add_aligned(self, panel: Panel, align: str):
+        """Add a panel with automatic alignment positioning.
+        First panel is placed at origin; subsequent panels offset by align direction."""
+        if not self._sub_panels:
+            self.add_panel(panel, Vector((0, 0)))
+        else:
+            self.add_panel(panel, self._align_offset(align, panel.size))
+
+    def _align_offset(self, align: str, panel_size: Vector) -> Vector:
+        """Calculate offset for aligning a panel to the shell edge."""
+        sx, sy = self.size.x / 2, self.size.y / 2
+        px, py = panel_size.x / 2, panel_size.y / 2
+        if align == 'RIGHT':
+            return Vector((sx + px, 0))
+        elif align == 'TOP':
+            return Vector((0, sy + py))
+        elif align == 'LEFT':
+            return Vector((-sx - px, 0))
+        elif align == 'BOTTOM':
+            return Vector((0, -sy - py))
+        raise TypeError(f"Unknown align: {align}")
 
     @property
     def stack_size(self):
@@ -344,24 +335,20 @@ class Floor(Shape):
         self.z_scale *= factor
 
     def do_instance(self, build, start: Vector, direction: Vector, normal: Vector, cell, z_factor):
-        xy_shift = 0
         panels = cell.pick_panels(self)
-        width = sum(p.stack_size for p in panels)
-        scalable_width = sum(p.stack_size for p in panels if p.is_scalable)
         panels_range = cell.x_range
 
         if panels and panels[-1] == self.panels_stack[-1]:
             if cell.x_range.stop > self.panels_stack.width:
                 panels_range -= cell.x_range.stop - self.panels_stack.width
 
-        xy_factor = (panels_range.length - (width - scalable_width)) / scalable_width
-        for panel in panels:
-            p_xy_factor = xy_factor if panel.is_scalable else 1
-            size_x = panel.stack_size * p_xy_factor
-            z_scale = self.stack_size / panel.size.y * z_factor if not isclose(panel.size.y, 0, abs_tol=0.001) else 1
-            xy_shift += size_x / 2
-            panel.do_instance(build, start + direction * xy_shift, Vector((p_xy_factor, z_scale)), normal, direction)
-            xy_shift += size_x / 2
+        def z_scale_fn(panel, panels):
+            return self.stack_size / panel.size.y * z_factor if not isclose(panel.size.y, 0, abs_tol=0.001) else 1
+
+        fill_and_instance_stack(
+            build, panels_range.length, start, direction, normal, z_scale_fn,
+            panels=panels,
+        )
 
     def __repr__(self):
         return f"<Floor i={self.index}, {self.panels_stack}>"
@@ -545,6 +532,103 @@ class ShapesStack(Generic[ShapeType]):
         return f"[{str_panels}]"
 
 
+def fill_and_instance_stack(build, span: float, start: Vector, direction: Vector,
+                            normal: Vector, z_scale_fn: Callable[[Panel, list], float], *,
+                            base: Optional['BaseFacade'] = None,
+                            panel_scale: float = 1.0, swap_axis: bool = False,
+                            left_fn: Optional[Callable] = None,
+                            right_fn: Optional[Callable] = None,
+                            fill_fn: Optional[Callable] = None,
+                            panels: Optional[list[Panel]] = None) -> None:
+    """Fill a ShapesStack with left/right/fill panels and instance them along ``span``.
+
+    Shared implementation backing ``Course.do_instance``, ``Floor.do_instance``
+    and ``Roof._place_edge_panels``.
+
+    When ``panels`` is ``None`` a fresh :class:`ShapesStack` is built from the
+    ``left_fn``/``right_fn``/``fill_fn`` callables (each receiving ``base`` and
+    returning a panel or ``None``). ``ShapesStack.is_full`` is a sticky state,
+    so a new stack instance is always created here. When ``panels`` is supplied
+    the filling phase is skipped -- used by :class:`Floor`, whose panels are
+    pre-picked per grid cell.
+
+    ``z_scale_fn(panel, panels)`` returns the z scale for every panel. Panels
+    flagged ``axis_swapped`` are instanced with the scale vector swapped, but
+    only when ``swap_axis`` is ``True`` (so :class:`Floor` panels that happen to
+    be axis swapped keep their original, unswapped scale vector).
+    """
+    if panels is None:
+        pan_stack = ShapesStack(span)
+        last_panel = None
+
+        def _apply(p):
+            p.scale *= Vector((panel_scale, panel_scale))
+            if swap_axis:
+                p.axis_swapped = True
+
+        if left_fn is not None:
+            base.cur_panel_ind = 0
+            panel = left_fn(base)
+            if panel:
+                _apply(panel)
+                pan_stack.append(panel, throw_error=False)
+
+        if right_fn is not None:
+            base.cur_panel_ind = 0
+            panel = right_fn(base)
+            if panel:
+                _apply(panel)
+                last_panel = panel
+                pan_stack.append(panel, throw_error=False)
+
+        if not pan_stack.is_full and fill_fn is not None:
+            ind = 0
+            for _ in range(Limits.FILL_MAX_ITER):
+                base.cur_panel_ind = ind
+                panel = fill_fn(base)
+                if panel is None:
+                    break
+                if isclose(panel.size.x, 0, abs_tol=0.001):
+                    raise RuntimeError("The width of some panel is too small")
+                _apply(panel)
+                try:
+                    if last_panel:
+                        pan_stack.insert(-1, panel)
+                    else:
+                        pan_stack.append(panel)
+                except IndexError:
+                    break
+                ind += 1
+
+        if not pan_stack._shapes:
+            return
+
+        if pan_stack.is_full:
+            pan_stack.fit_scale()
+
+        panels = pan_stack._shapes
+
+    if not panels:
+        return
+
+    width = sum(p.stack_size for p in panels)
+    scalable_width = sum(p.stack_size for p in panels if p.is_scalable)
+    xy_factor = (span - (width - scalable_width)) / scalable_width if scalable_width > 0.0001 else 1.0
+
+    xy_shift = 0.0
+    for panel in panels:
+        p_xy_factor = xy_factor if panel.is_scalable else 1.0
+        size_x = panel.stack_size * p_xy_factor
+        z_scale = z_scale_fn(panel, panels)
+        if swap_axis and panel.axis_swapped:
+            scale_vec = Vector((z_scale, p_xy_factor))
+        else:
+            scale_vec = Vector((p_xy_factor, z_scale))
+        xy_shift += size_x / 2
+        panel.do_instance(build, start + direction * xy_shift, scale_vec, normal, direction)
+        xy_shift += size_x / 2
+
+
 class Facade:
     def __init__(self, height: float):
         self.floors_stack: ShapesStack[Floor] = ShapesStack(height)
@@ -592,9 +676,13 @@ class Facade:
             else:
                 z_factor = (current_range.length - (height - scalable_height)) / scalable_height
 
+            if not cell.face_indexes:
+                continue
             face = build._base_bm.faces[cell.face_indexes[0]]
             from .building import Geometry
             start, max_l = Geometry.get_bounding_loops(face)
+            if start is None or max_l is None:
+                continue
             direction = Vector((0, 0, 1))
             panels_direction = ((max_l.vert.co - start.vert.co) * Vector((1, 1, 0))).normalized()
             z_shift = 0.0
@@ -651,3 +739,66 @@ class BaseFacade:
         self.read_props = True
         yield
         self.read_props = False
+
+
+def join_facades_generic(base: BaseFacade, inputs, field_name: str, track_empty: bool = False) -> Facade:
+    """Generic join logic shared by JoinFloorsNode and JoinFacadesNode.
+
+    Extracts facade/floor functions from ``inputs`` (filtering out ``None``
+    values), then iterates over them to build up a :class:`Facade` by joining
+    sub-facades along ``y`` (vertical) or ``x`` (horizontal).
+
+    Parameters
+    ----------
+    base:
+        The base facade providing the request size and size context.
+    inputs:
+        The node inputs namedtuple. Must expose ``match_mode`` and ``direction``
+        callables plus a sequence of facade/floor functions starting at the
+        field named ``field_name``.
+    field_name:
+        Name of the field marking the start of the facade/floor function list
+        (e.g. ``'floor'`` for JoinFloorsNode or ``'facade'`` for
+        JoinFacadesNode).
+    track_empty:
+        When ``True`` (JoinFacadesNode), track which facade functions returned
+        an empty result and only break once *all* of them are empty. When
+        ``False`` (JoinFloorsNode), break immediately on the first empty
+        result.
+    """
+    facade = Facade(base.request_size.y)
+    fac_funcs = list(filter(bool, reversed(inputs[inputs._fields.index(field_name): -1])))
+    mode = inputs.match_mode(base)
+    direction = inputs.direction(base)
+    is_empty = {f: False for f in fac_funcs} if track_empty else None
+
+    for fac_func in make_iter_mode(mode, fac_funcs if direction == 'VERTICAL' else fac_funcs[::-1]):
+        cur_len = facade.floors_stack and facade.floors_stack[0].panels_stack.width or 0
+        cur_size = Vector((0, facade.floors_stack.width)) if direction == 'VERTICAL' else Vector((cur_len, 0))
+
+        # facade always returns at list one floor even if the height of a base facade is 0
+        if track_empty and direction == 'VERTICAL' and isclose(base.request_size.y - cur_size.y, 0, abs_tol=0.001):
+            break
+        with base.size_context(base.request_size - cur_size):
+            sub_f: Facade = fac_func(base)
+
+        # break when the sub-facade is empty
+        if not sub_f.floors_stack:
+            if track_empty:
+                # break if all facades are empty
+                is_empty[fac_func] = True
+                if all(is_empty.values()):
+                    break
+            else:
+                break
+        try:
+            if direction == 'VERTICAL':
+                facade.join_along_y(sub_f)
+            else:
+                facade.join_along_x(sub_f, base.request_size.x)
+        except IndexError:
+            break
+
+    if facade.floors_stack.is_full:
+        facade.floors_stack.fit_scale()
+    return facade

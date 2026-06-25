@@ -55,6 +55,7 @@ def profile(fun=None, *, sort: Literal['time', 'cumulative'] = 'time', length=10
 # Import all modules (order matters for registration)
 # ============================================================
 from . import exceptions
+from . import constants
 from . import categories
 from . import nodeitems
 from . import sockets

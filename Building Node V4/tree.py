@@ -149,6 +149,7 @@ class BuildingStyleTree(NodeTree):
                         for face in bm.faces:
                             face[wall_lay] = 1
                 eval_bm.free()
+                eval_bm = None
 
             if res:
                 if len(res) >= 4:
@@ -161,9 +162,11 @@ class BuildingStyleTree(NodeTree):
             if points_bm:
                 points_bm.to_mesh(obj_props.points.data)
                 points_bm.free()
+                points_bm = None
             if roof_bm:
                 roof_bm.to_mesh(obj_props.roof_geom.data)
                 roof_bm.free()
+                roof_bm = None
                 if roof_mats:
                     mesh = obj_props.roof_geom.data
                     for idx in sorted(roof_mats):
@@ -175,6 +178,7 @@ class BuildingStyleTree(NodeTree):
             if obj.mode != 'EDIT':
                 bm.to_mesh(obj.data)
                 bm.free()
+                bm = None
             gn_tree.set_points(obj_props.points)
             gn_tree.set_roof(obj_props.roof_geom)
             gn_tree.set_instances(self.inst_col)
@@ -186,6 +190,22 @@ class BuildingStyleTree(NodeTree):
         finally:
             if '_bn_applying' in obj:
                 del obj['_bn_applying']
+            # Ensure all bmesh objects are freed on exception paths
+            # bm from from_edit_mesh (EDIT mode) must not be freed
+            for _bm_name in ('eval_bm', 'points_bm', 'roof_bm'):
+                _bm = locals().get(_bm_name)
+                if _bm is not None and hasattr(_bm, 'free'):
+                    try:
+                        _bm.free()
+                    except (ValueError, ReferenceError):
+                        pass
+            if obj.mode != 'EDIT':
+                _bm = locals().get('bm')
+                if _bm is not None and hasattr(_bm, 'free'):
+                    try:
+                        _bm.free()
+                    except (ValueError, ReferenceError):
+                        pass
 
     @staticmethod
     def _compute_roof_uvs(mesh, uv_scales=None):
@@ -228,10 +248,13 @@ class BuildingStyleTree(NodeTree):
                 else:
                     in_data[to_sock.py_identifier] = None
 
-            is_last_node = node.bl_idname == NODE_IDS['building_style']
             if node.bl_idname == 'NodeReroute':
-                pass
-            elif is_last_node:
+                res = in_data[node.inputs[0].identifier.replace('.', '')]
+                sock_data[node.outputs[0]] = res
+                continue
+
+            is_last_node = node.bl_idname == NODE_IDS['building_style']
+            if is_last_node:
                 props = base_bm
             elif node.props_template:
                 props = node.props_template
@@ -240,18 +263,13 @@ class BuildingStyleTree(NodeTree):
             else:
                 props = None
 
-            if node.bl_idname == 'NodeReroute':
-                pass
-            elif node.input_template:
+            if node.input_template:
                 mapping = node.gen_input_mapping()
                 input_data = mapping(*[in_data[key] for key in mapping._fields])
             else:
                 input_data = (Inp := node.gen_input_mapping()) and Inp(*in_data.values())
 
-            if node.bl_idname == 'NodeReroute':
-                res = in_data[node.inputs[0].identifier.replace('.', '')]
-            else:
-                res = node.execute(input_data, props)
+            res = node.execute(input_data, props)
 
             if is_last_node:
                 return res
@@ -306,8 +324,9 @@ class BuildingStyleTree(NodeTree):
         sorted_objs = sorted(self.inst_col.objects, key=lambda o: cmp_to_key(_bl_sort_str)(o.name))
         obj_index = {obj: i for i, obj in enumerate(sorted_objs)}
         for node in panel_nodes:
-            if node.inputs[0].value:
-                node.panel_index = obj_index[node.inputs[0].value]
+            panel_obj = node.inputs[0].value
+            if panel_obj and panel_obj in obj_index:
+                node.panel_index = obj_index[panel_obj]
 
         self.inst_col_lod = self._isolate_collection('inst_col_lod')
         if has_lod:
