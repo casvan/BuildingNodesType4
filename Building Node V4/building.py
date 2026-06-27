@@ -534,15 +534,32 @@ class Roof:
         if not slope_faces:
             return
 
-        uv_plane = self._compute_slope_uv_plane(slope_faces, vert_map)
-        if uv_plane is None:
-            return
+        # Group slope faces by normal direction (XY projection).
+        # Opposing slopes (e.g. gable roof) have normals that cancel out
+        # when averaged, so they must be processed separately.
+        groups: list[tuple[Vector, list]] = []
+        for f, _ in slope_faces:
+            n_xy = Vector((f.normal.x, f.normal.y, 0))
+            if n_xy.length < 0.001:
+                continue
+            n_xy.normalize()
+            found = False
+            for group in groups:
+                if group[0].dot(n_xy) > 0.5:  # ~60° tolerance
+                    group[1].append((f, 'SLOPE'))
+                    found = True
+                    break
+            if not found:
+                groups.append((n_xy, [(f, 'SLOPE')]))
 
-        course_stack = self._build_course_stack(uv_plane.v_range, roof_area)
-        if course_stack is None:
-            return
-
-        self._instance_courses(course_stack, uv_plane, roof_area, build)
+        for _, group_faces in groups:
+            uv_plane = self._compute_slope_uv_plane(group_faces, vert_map)
+            if uv_plane is None:
+                continue
+            course_stack = self._build_course_stack(uv_plane.v_range, roof_area)
+            if course_stack is None:
+                continue
+            self._instance_courses(course_stack, uv_plane, roof_area, build)
 
     def _compute_slope_uv_plane(self, slope_faces, vert_map):
         # Compute dominant normal (average of all slope face normals)
@@ -605,9 +622,12 @@ class Roof:
                              u_min_b, u_max_b, u_min_t, u_max_t)
 
     def _build_course_stack(self, v_range, roof_area):
-        first_courses = getattr(self.courses_stack, '_first_courses', [])
+        # Copy first/last courses: multiple slope groups (e.g. L-shape, gable)
+        # call this method repeatedly, and fit_scale() mutates Course.height.
+        # Without copying, the first group's scaling would corrupt later groups.
+        first_courses = [c.copy() for c in getattr(self.courses_stack, '_first_courses', [])]
         fill_fn = getattr(self.courses_stack, '_fill_fn', None)
-        last_courses = getattr(self.courses_stack, '_last_courses', [])
+        last_courses = [c.copy() for c in getattr(self.courses_stack, '_last_courses', [])]
         match_mode = getattr(self.courses_stack, '_match_mode', 'NONE')
 
         if not first_courses and not fill_fn and not last_courses:
