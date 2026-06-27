@@ -567,12 +567,10 @@ class Roof:
         if not slope_faces:
             return
 
-        # Group slope faces by normal direction (XY projection).
+        # Level 1: Group slope faces by XY normal direction.
         # Opposing slopes (e.g. gable roof) have normals that cancel out
         # when averaged, so they must be processed separately.
-        # Use post-overhang normal (computed from copy face verts) so
-        # grouping reflects the actual roof geometry after overhang applied.
-        groups: list[tuple[Vector, list]] = []
+        xy_groups: list[tuple[Vector, list[tuple]]] = []
         for f, _ in slope_faces:
             n = self._post_overhang_normal(f, face_map)
             n_xy = Vector((n.x, n.y, 0))
@@ -580,22 +578,39 @@ class Roof:
                 continue
             n_xy.normalize()
             found = False
-            for group in groups:
+            for group in xy_groups:
                 if group[0].dot(n_xy) > 0.5:  # ~60° tolerance
-                    group[1].append((f, 'SLOPE'))
+                    group[1].append((f, n))
                     found = True
                     break
             if not found:
-                groups.append((n_xy, [(f, 'SLOPE')]))
+                xy_groups.append((n_xy, [(f, n)]))
 
-        for _, group_faces in groups:
-            uv_plane = self._compute_slope_uv_plane(group_faces, vert_map, face_map)
-            if uv_plane is None:
-                continue
-            course_stack = self._build_course_stack(uv_plane.v_range, roof_area)
-            if course_stack is None:
-                continue
-            self._instance_courses(course_stack, uv_plane, roof_area, build)
+        # Level 2: Within each XY group, sub-group by 3D normal steepness.
+        # Faces in the same XY direction but different slope angle (mansard
+        # steep+shallow, or curved arc facets) must form separate segments
+        # so each gets its own UV plane.
+        SEGMENT_DOT_TOLERANCE = 0.95  # ~18°
+        for _, face_list in xy_groups:
+            segments: list[tuple[Vector, list]] = []
+            for f, n in face_list:
+                found = False
+                for seg in segments:
+                    if seg[0].dot(n) > SEGMENT_DOT_TOLERANCE:
+                        seg[1].append((f, 'SLOPE'))
+                        found = True
+                        break
+                if not found:
+                    segments.append((n.normalized().copy(), [(f, 'SLOPE')]))
+
+            for _, seg_faces in segments:
+                uv_plane = self._compute_slope_uv_plane(seg_faces, vert_map, face_map)
+                if uv_plane is None:
+                    continue
+                course_stack = self._build_course_stack(uv_plane.v_range, roof_area)
+                if course_stack is None:
+                    continue
+                self._instance_courses(course_stack, uv_plane, roof_area, build)
 
     def _compute_slope_uv_plane(self, slope_faces, vert_map, face_map=None):
         # Compute dominant normal (average of all slope face normals).
@@ -1464,15 +1479,29 @@ class Geometry:
                     else:
                         edge_types[e] = 'SIDE'
                 elif len(roof_faces_on_edge) == 2:
+                    face_types_on_edge = [roof_area.face_types.get(rf) for rf in roof_faces_on_edge]
+                    both_slope = all(ft == 'SLOPE' for ft in face_types_on_edge)
+
+                    # Skip segment boundaries: interior edges between SLOPE
+                    # faces sharing the same XY normal direction (mansard
+                    # break line, curved roof segmentation). These are not
+                    # real roof edges and must not get edge panels.
+                    if both_slope:
+                        n1_xy = Vector((roof_faces_on_edge[0].normal.x, roof_faces_on_edge[0].normal.y, 0))
+                        n2_xy = Vector((roof_faces_on_edge[1].normal.x, roof_faces_on_edge[1].normal.y, 0))
+                        if n1_xy.length > 0.001 and n2_xy.length > 0.001:
+                            n1_xy.normalize()
+                            n2_xy.normalize()
+                            if n1_xy.dot(n2_xy) > 0.5:  # same XY direction (~60°)
+                                continue
+
                     if is_horizontal:
                         # Interior horizontal edges between slope faces are only
                         # considered ridges (TOP) if at the actual roof peak.
                         # Lower horizontal edges between tessellation faces
                         # are NOT ridges and should be skipped.
-                        face_types_on_edge = [roof_area.face_types.get(rf) for rf in roof_faces_on_edge]
-                        if all(ft == 'SLOPE' for ft in face_types_on_edge):
-                            if mid_z < roof_max_z - 0.01:
-                                continue
+                        if both_slope and mid_z < roof_max_z - 0.01:
+                            continue
                         edge_types[e] = 'TOP'
                     else:
                         edge_types[e] = 'SIDE'
