@@ -259,20 +259,36 @@ class AddNewBuildingStyleOperator(Operator):
             roof_panel: bpy.types.Node = tree.nodes.new('bn_PanelNode')
             roof_edge: bpy.types.Node = tree.nodes.new('bn_RoofEdgeNode')
             roof: bpy.types.Node = tree.nodes.new('bn_RoofNode')
+            # 默认新建的 Building Style 使用 Sloped 屋顶
+            # Blender 程序化赋值不会触发 update_value 回调，需手动触发
+            roof_type_sock = roof.get_socket('roof_type', True)
+            roof_type_sock.value = 'SLOPED'
+            # update_roof_type 需通过类调用，否则会绑定 roof 为 self
+            from .nodes import RoofNode
+            RoofNode.update_roof_type(roof_type_sock, None)
             roof_mat: bpy.types.Node = tree.nodes.new('bn_RoofMaterialNode')
+            slope_panel: bpy.types.Node = tree.nodes.new('bn_PanelNode')
+            course: bpy.types.Node = tree.nodes.new('bn_RoofCourseNode')
+            slope: bpy.types.Node = tree.nodes.new('bn_RoofSlopeNode')
             tree.links.new(roof_edge.get_socket('fill', is_input=True), roof_panel.outputs[0])
             tree.links.new(roof.get_socket('top', is_input=True), roof_edge.outputs[0])
             tree.links.new(roof.get_socket('material', is_input=True), roof_mat.outputs[0])
+            tree.links.new(course.get_socket('fill', is_input=True), slope_panel.outputs[0])
+            tree.links.new(slope.get_socket('fill', is_input=True), course.outputs[0])
+            tree.links.new(roof.get_socket('courses', is_input=True), slope.outputs[0])
             tree.links.new(style.get_socket('roof', is_input=True), roof.outputs[0])
 
             panel.location = Vector((0, 0))
-            floor.location = Vector((200, 0))
-            facade.location = Vector((400, 0))
+            floor.location = Vector((250, 0))
+            facade.location = Vector((500, 0))
             roof_panel.location = Vector((0, -300))
-            roof_edge.location = Vector((200, -300))
-            roof.location = Vector((400, -300))
-            roof_mat.location = Vector((400, -400))
-            style.location = Vector((600, -150))
+            roof_edge.location = Vector((250, -300))
+            roof.location = Vector((500, -300))
+            roof_mat.location = Vector((500, -500))
+            slope_panel.location = Vector((0, -700))
+            course.location = Vector((250, -700))
+            slope.location = Vector((500, -700))
+            style.location = Vector((750, -150))
         try:
             obj_props.building_style = tree
         finally:

@@ -141,6 +141,15 @@ class RoofCourseSocket(BaseSocket, NodeSocket):
     color = 0.70, 0.45, 0.15, 1.0
     default_name = 'Roof Course'
 
+    def draw_color(self, context, node):
+        # CourseNode output and RoofSlopeNode inputs → bright green to match
+        # CourseNode's node color (#738C40 → #86BE02)
+        if node.bl_idname == 'bn_RoofCourseNode' and self.is_output:
+            return 0.53, 0.75, 0.01, 1.0
+        if node.bl_idname == 'bn_RoofSlopeNode' and not self.is_output:
+            return 0.53, 0.75, 0.01, 1.0
+        return self.color
+
 
 class FloorSocket(BaseSocket, NodeSocket):
     bl_idname = 'bn_FloorSocket'
@@ -191,7 +200,7 @@ class MaterialSocket(BaseSocket, NodeSocket):
     bl_idname = 'bn_MaterialSocket'
     bl_label = "Material Socket"
     default_name = 'Material'
-    color = 0.8, 0.4, 0.1, 1.0
+    color = 0.78, 0.78, 0.78, 1.0
 
     value: bpy.props.PointerProperty(type=bpy.types.Material, update=BaseSocket.update_value)
 
@@ -275,7 +284,7 @@ class SocketTemplate(NamedTuple):
             sock.is_to_show = False
         if issubclass(self.type, EnumSocket):
             sock.items_ref = self.items_ref
-        if self.default_value is not None:
-            sock.value = self.default_value
         if self.update_ref:
             sock.update_ref = self.update_ref
+        if self.default_value is not None:
+            sock.value = self.default_value

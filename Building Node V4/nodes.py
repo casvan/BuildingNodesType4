@@ -197,11 +197,12 @@ class RoofNode(BaseNode, Node):
 
     def update_roof_type(self: NodeSocket, context):
         is_flat = self.value == 'FLAT'
-        self.node.get_socket('parapet_height', True).is_to_show = is_flat
-        self.node.get_socket('parapet_thickness', True).is_to_show = is_flat
-        self.node.get_socket('courses', True).is_to_show = not is_flat
-        self.node.get_socket('bottom', True).is_to_show = not is_flat
-        self.node.get_socket('side', True).is_to_show = not is_flat
+        for sid, show in [('parapet_height', is_flat), ('parapet_thickness', is_flat),
+                           ('courses', not is_flat), ('bottom', not is_flat),
+                           ('side', not is_flat)]:
+            sock = self.node.get_socket(sid, True)
+            if sock is not None:
+                sock.is_to_show = show
 
     @staticmethod
     def execute(inputs: Inputs, props):
