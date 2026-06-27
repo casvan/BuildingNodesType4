@@ -85,7 +85,8 @@ class Roof:
     def __init__(self, roof_type: str, overhang: float, parapet_height: float = 0.0, parapet_thickness: float = 0.0,
                  top=None, bottom=None, side=None,
                  top_material=None, side_material=None, gable_material=None, bottom_material=None,
-                 top_uv_scale=1.0, side_uv_scale=1.0, gable_uv_scale=1.0, bottom_uv_scale=1.0):
+                 top_uv_scale=1.0, side_uv_scale=1.0, gable_uv_scale=1.0, bottom_uv_scale=1.0,
+                 show_slope: bool = True):
         self.roof_type = roof_type
         self.overhang = overhang
         self.parapet_height = parapet_height
@@ -101,13 +102,15 @@ class Roof:
         self.side_uv_scale = side_uv_scale
         self.gable_uv_scale = gable_uv_scale
         self.bottom_uv_scale = bottom_uv_scale
+        self.show_slope = show_slope
         self.courses_stack: ShapesStack[Course] = None
 
     def copy(self):
         roof = Roof(self.roof_type, self.overhang, self.parapet_height, self.parapet_thickness,
                     self.top, self.bottom, self.side,
                     self.top_material, self.side_material, self.gable_material, self.bottom_material,
-                    self.top_uv_scale, self.side_uv_scale, self.gable_uv_scale, self.bottom_uv_scale)
+                    self.top_uv_scale, self.side_uv_scale, self.gable_uv_scale, self.bottom_uv_scale,
+                    self.show_slope)
         roof.courses_stack = self.courses_stack
         return roof
 
@@ -172,6 +175,12 @@ class Roof:
             self._merge_coplanar_slopes(roof_bm, base, face_map, vert_map, face_groups)
             self._build_sloped_structure(base, vert_map, face_map, face_groups, build)
             self._place_surface_panels(base, build, vert_map, face_map)
+
+        # Optionally hide slope faces from the final mesh (gable walls unaffected).
+        # Done after _place_surface_panels so course panels still compute correctly.
+        if not self.show_slope and face_groups.get('side'):
+            bmesh.ops.delete(roof_bm, geom=list(face_groups['side']), context='FACES_KEEP_BOUNDARY')
+            face_groups['side'] = []
 
         if self.top_material is not None:
             top_idx = build.add_roof_material_unique(self.top_material)

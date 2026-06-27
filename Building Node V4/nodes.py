@@ -175,7 +175,7 @@ class RoofNode(BaseNode, Node):
     category = Categories.ROOF
     settings_viewer = DefaultNodeSettings
 
-    Inputs = namedtuple('Inputs', ['roof_type', 'overhang', 'parapet_height', 'parapet_thickness', 'top', 'bottom', 'side', 'courses', 'material'])
+    Inputs = namedtuple('Inputs', ['roof_type', 'overhang', 'parapet_height', 'parapet_thickness', 'top', 'bottom', 'side', 'courses', 'show_slope', 'material'])
     input_template = Inputs(
         SocketTemplate(EnumSocket, 'Roof Type', False, default_value='FLAT', items_ref='RoofNode.roof_type_items', update_ref='RoofNode.update_roof_type'),
         SocketTemplate(FloatSocket, 'Overhang', default_value=0.0),
@@ -185,6 +185,7 @@ class RoofNode(BaseNode, Node):
         SocketTemplate(RoofEdgeSocket, 'Bottom Edge', enabled=False),
         SocketTemplate(RoofEdgeSocket, 'Side Edge', enabled=False),
         SocketTemplate(RoofCourseSocket, 'Slope', enabled=False),
+        SocketTemplate(BoolSocket, 'Show Slope', default_value=True, enabled=False),
         SocketTemplate(RoofMaterialSocket, 'Material'),
     )
     Outputs = namedtuple('Outputs', ['roof'])
@@ -199,7 +200,7 @@ class RoofNode(BaseNode, Node):
         is_flat = self.value == 'FLAT'
         for sid, show in [('parapet_height', is_flat), ('parapet_thickness', is_flat),
                            ('courses', not is_flat), ('bottom', not is_flat),
-                           ('side', not is_flat)]:
+                           ('side', not is_flat), ('show_slope', not is_flat)]:
             sock = self.node.get_socket(sid, True)
             if sock is not None:
                 sock.is_to_show = show
@@ -218,8 +219,10 @@ class RoofNode(BaseNode, Node):
             overhang = inputs.overhang(base)
             p_height = inputs.parapet_height(base) if roof_type == 'FLAT' else 0.0
             p_thick = inputs.parapet_thickness(base) if roof_type == 'FLAT' else 0.0
+            show_slope = inputs.show_slope(base) if roof_type == 'SLOPED' else True
             roof = Roof(roof_type, overhang, p_height, p_thick,
-                        top=top_gen, bottom=bottom_gen, side=side_gen)
+                        top=top_gen, bottom=bottom_gen, side=side_gen,
+                        show_slope=show_slope)
             _apply_material_bundle(roof, mat_bundle)
             if courses_gen:
                 roof.courses_stack = courses_gen(base)
