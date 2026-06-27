@@ -171,7 +171,7 @@ class Roof:
         else:
             self._merge_coplanar_slopes(roof_bm, base, face_map, vert_map, face_groups)
             self._build_sloped_structure(base, vert_map, face_map, face_groups, build)
-            self._place_surface_panels(base, build, vert_map)
+            self._place_surface_panels(base, build, vert_map, face_map)
 
         if self.top_material is not None:
             top_idx = build.add_roof_material_unique(self.top_material)
@@ -370,9 +370,11 @@ class Roof:
 
         all_verts = [v.co for f in roof_area.faces for v in f.verts]
         base_z = min(v.z for v in all_verts)
-        outer_normal = roof_area.face.normal.normalized().copy()
 
         self._apply_overhang(roof_area, vert_map)
+        # Compute outer_normal from post-overhang vertex positions (bmesh
+        # normal cache is stale after vert.co modification).
+        outer_normal = self._post_overhang_normal(roof_area.face, face_map).copy()
         self._place_top_edge(roof_area, vert_map, build)
         self._place_bottom_edge(roof_area, vert_map, build, outer_normal, base_z)
         self._place_side_edge(roof_area, vert_map, build, outer_normal)
@@ -525,7 +527,29 @@ class Roof:
                             pass
                     # Continue to next component
 
-    def _place_surface_panels(self, roof_area, build, vert_map=None):
+    @staticmethod
+    def _post_overhang_normal(f, face_map):
+        """Compute face normal from post-overhang vertex positions.
+
+        bmesh's face.normal cache is NOT invalidated when vert.co is modified
+        directly (no normal_update is called), so we compute the normal
+        manually from the copy face's own vertex coordinates, which reflect
+        the overhang offset applied by _apply_overhang.
+        """
+        copy_f = face_map.get(f, f) if face_map else f
+        try:
+            verts = list(copy_f.verts)
+            if len(verts) >= 3:
+                e1 = verts[1].co - verts[0].co
+                e2 = verts[2].co - verts[0].co
+                n = e1.cross(e2)
+                if n.length > 1e-6:
+                    return n.normalized()
+        except (ReferenceError, IndexError):
+            pass
+        return copy_f.normal
+
+    def _place_surface_panels(self, roof_area, build, vert_map=None, face_map=None):
         if self.courses_stack is None:
             return
 
@@ -537,9 +561,12 @@ class Roof:
         # Group slope faces by normal direction (XY projection).
         # Opposing slopes (e.g. gable roof) have normals that cancel out
         # when averaged, so they must be processed separately.
+        # Use post-overhang normal (computed from copy face verts) so
+        # grouping reflects the actual roof geometry after overhang applied.
         groups: list[tuple[Vector, list]] = []
         for f, _ in slope_faces:
-            n_xy = Vector((f.normal.x, f.normal.y, 0))
+            n = self._post_overhang_normal(f, face_map)
+            n_xy = Vector((n.x, n.y, 0))
             if n_xy.length < 0.001:
                 continue
             n_xy.normalize()
@@ -553,7 +580,7 @@ class Roof:
                 groups.append((n_xy, [(f, 'SLOPE')]))
 
         for _, group_faces in groups:
-            uv_plane = self._compute_slope_uv_plane(group_faces, vert_map)
+            uv_plane = self._compute_slope_uv_plane(group_faces, vert_map, face_map)
             if uv_plane is None:
                 continue
             course_stack = self._build_course_stack(uv_plane.v_range, roof_area)
@@ -561,11 +588,13 @@ class Roof:
                 continue
             self._instance_courses(course_stack, uv_plane, roof_area, build)
 
-    def _compute_slope_uv_plane(self, slope_faces, vert_map):
-        # Compute dominant normal (average of all slope face normals)
+    def _compute_slope_uv_plane(self, slope_faces, vert_map, face_map=None):
+        # Compute dominant normal (average of all slope face normals).
+        # Use post-overhang normal (computed from copy face verts) so the
+        # UV plane reflects the actual slope direction after overhang.
         avg_normal = Vector((0, 0, 0))
         for f, _ in slope_faces:
-            avg_normal += f.normal
+            avg_normal += self._post_overhang_normal(f, face_map)
         if avg_normal.length < 0.001:
             return None
         avg_normal.normalize()
