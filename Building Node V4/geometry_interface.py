@@ -39,6 +39,9 @@ class GeometryTreeInterface:
     def set_use_lod(self, use_lod: bool):
         self._mod[self._tree_inputs(self._mod.node_group)['Use LOD'].identifier] = use_lod
 
+    def set_realize_instances(self, realize: bool):
+        self._mod[self._tree_inputs(self._mod.node_group)['Realize Instances'].identifier] = realize
+
     @classmethod
     def is_hostage_tree(cls, tree) -> bool:
         return cls.VERSION_KEY in tree

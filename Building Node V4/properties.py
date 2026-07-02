@@ -108,3 +108,44 @@ class ObjectProperties(bpy.types.PropertyGroup):
                 return tree
         new_tree = bpy.data.node_groups.new('Hostage tree', 'GeometryNodeTree')
         return new_tree
+
+
+class ExportSettings(bpy.types.PropertyGroup):
+    """Export parameters stored on Scene, used by ExportPanel and ExportBuildingOperator."""
+    output_path: bpy.props.StringProperty(
+        name="Output Path",
+        description="Directory where building assets will be exported",
+        subtype='FILE_PATH',
+    )
+    target_engine: bpy.props.EnumProperty(
+        name="Target Engine",
+        items=[
+            ('UNREAL', 'Unreal Engine', ''),
+            ('GODOT', 'Godot', ''),
+            ('UNITY', 'Unity', ''),
+        ],
+        default='GODOT',
+    )
+    export_format: bpy.props.EnumProperty(
+        name="Export Format",
+        items=[
+            ('FBX', 'FBX', ''),
+            ('GLTF', 'glTF 2.0', ''),
+        ],
+        default='GLTF',
+    )
+    lod_levels: bpy.props.IntProperty(
+        name="LOD Levels",
+        description="Number of LOD levels to export (1=LOD0 only, 2=LOD0+LOD1, etc.)",
+        default=2, min=1, max=4,
+    )
+    lod_ratio: bpy.props.FloatProperty(
+        name="LOD Ratio",
+        description="Base face reduction ratio per LOD level (lower = fewer faces). LOD2 = ratio / 1.5, LOD3 = ratio / 2.5",
+        default=0.5, min=0.01, max=1.0, soft_min=0.05, soft_max=1.0, step=1, precision=2,
+    )
+    apply_transform: bpy.props.BoolProperty(
+        name="Apply Transform",
+        description="Apply origin (bottom center) and rotation/scale to all LOD objects",
+        default=True,
+    )

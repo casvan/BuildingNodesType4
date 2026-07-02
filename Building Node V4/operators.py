@@ -1,6 +1,7 @@
 import bmesh
 import bpy
-from bpy.props import EnumProperty, BoolProperty
+from bpy.props import EnumProperty, BoolProperty, StringProperty, IntProperty
+from pathlib import Path
 from bpy.types import Operator
 
 
@@ -314,4 +315,164 @@ class UnlinkBuildingStyleOperator(Operator):
             obj_props.building_style.show_in_areas(False)
         finally:
             obj_props.building_style = None
+        return {'FINISHED'}
+
+
+class ExportBuildingOperator(Operator):
+    """Export building with LOD levels to FBX or glTF for game engines."""
+    bl_idname = "bn.export_building"
+    bl_label = "Export Building"
+    bl_options = {"REGISTER"}
+
+    output_path: bpy.props.StringProperty(
+        name="Output Path",
+        description="Directory where building assets will be exported",
+        subtype='FILE_PATH',
+    )
+    target_engine: EnumProperty(
+        name="Target Engine",
+        items=[
+            ('UNREAL', 'Unreal Engine', ''),
+            ('GODOT', 'Godot', ''),
+            ('UNITY', 'Unity', ''),
+        ],
+        default='GODOT',
+    )
+    export_format: EnumProperty(
+        name="Export Format",
+        items=[
+            ('FBX', 'FBX', ''),
+            ('GLTF', 'glTF 2.0', ''),
+        ],
+        default='GLTF',
+    )
+    lod_levels: bpy.props.IntProperty(
+        name="LOD Levels",
+        description="Number of LOD levels to export (1=LOD0 only, 2=LOD0+LOD1, etc.)",
+        default=2, min=1, max=4,
+    )
+    apply_transform: BoolProperty(
+        name="Apply Transform",
+        description="Apply origin (bottom center) and rotation/scale to all LOD objects",
+        default=True,
+    )
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.object
+        return bool(obj and obj.building_props and obj.building_props.building_style)
+
+    def execute(self, context):
+        """主编排流程：按 7 阶段顺序调用各 export_utils 函数。"""
+        from . import export_utils as eu
+        from pathlib import Path
+
+        settings = context.scene.bn_export_settings
+        output_path = settings.output_path
+        target_engine = settings.target_engine
+        export_format = settings.export_format
+        lod_levels = settings.lod_levels
+        lod_ratio = settings.lod_ratio
+        apply_transform = settings.apply_transform
+
+        obj = context.object
+        building_name = obj.name
+        building_dir = Path(output_path) / building_name
+        meshes_dir = building_dir / "meshes"
+        textures_dir = building_dir / "textures"
+        meshes_dir.mkdir(parents=True, exist_ok=True)
+        textures_dir.mkdir(parents=True, exist_ok=True)
+
+        # 设置日志文件（输出到导出目录）
+        log_path = str(building_dir / "export_log.txt")
+        eu.set_log_file(log_path)
+        eu.log(f"[BN Export] === Start export: {building_name} ===")
+        eu.log(f"[BN Export] output={output_path}, engine={target_engine}, fmt={export_format}, lods={lod_levels}")
+
+        temp_objs = []        # 所有临时对象（烘焙/LOD），导出后清理
+        export_objects = []   # 待导出对象列表 [(obj, filename)]
+
+        try:
+            # ── 阶段 1: LOD0 Bake（Phase 1，全细节面板）──
+            lod0_obj = eu.bake_non_destructive(obj, use_lod=False, context=context)
+            if len(lod0_obj.data.polygons) == 0:
+                raise RuntimeError("LOD0 baked mesh is empty — check Geometry Nodes output")
+            eu.clean_mesh(lod0_obj)
+            # LOD0 共面面合并（保留 UV 孤岛和材质边界）
+            eu.dissolve_coplanar_preserve_uv_material(lod0_obj, angle_deg=5.0)
+            temp_objs.append(lod0_obj)
+            export_objects.append((lod0_obj, f"SM_{building_name}_LOD0"))
+            last_lod = lod0_obj  # LOD2+ 依赖链的起点
+
+            # ── 阶段 1 续: LOD1 Bake（仅在配置了 LOD 面板时）──
+            # LOD1 的可用性取决于 PanelNode 是否配置了 lod_model，
+            # 与 ObjectPanel 中的 use_lod 视口预览开关无关。
+            if lod_levels >= 2:
+                style = obj.building_props.building_style
+                has_lod_panels = (style.inst_col_lod is not None
+                                  and len(style.inst_col_lod.objects) > 0)
+                eu.log(f"[BN Export] LOD1 check: inst_col_lod={style.inst_col_lod}, has_lod_panels={has_lod_panels}")
+                if has_lod_panels:
+                    lod1_obj = eu.bake_non_destructive(obj, use_lod=True, context=context)
+                    if len(lod1_obj.data.polygons) == 0:
+                        # bake 出空网格（GN 树可能未输出 LOD 几何体），跳过 LOD1 导出
+                        eu.log("WARNING: [BN Export] LOD1 baked mesh is empty, skipping LOD1 export")
+                        temp_objs.append(lod1_obj)  # 由 finally 块清理
+                    else:
+                        eu.clean_mesh(lod1_obj)
+                        # LOD1 共面面合并
+                        eu.dissolve_coplanar_preserve_uv_material(lod1_obj, angle_deg=5.0)
+                        temp_objs.append(lod1_obj)
+                        export_objects.append((lod1_obj, f"SM_{building_name}_LOD1"))
+                        last_lod = lod1_obj
+                else:
+                    eu.log("WARNING: [BN Export] LOD1 skipped — no lod_model configured on any PanelNode")
+
+            # ── 阶段 2: LOD2+ 面积剔除（优先剔除小面积面，保留轮廓，不使用 Decimate）──
+            for i in range(2, lod_levels):
+                lod_obj = eu.generate_lod_by_area(
+                    last_lod, target_face_ratio=lod_ratio / (i - 0.5), context=context)
+                if len(lod_obj.data.polygons) == 0:
+                    eu.log(f"WARNING: [BN Export] LOD{i} is empty, skipping")
+                    temp_objs.append(lod_obj)  # 由 finally 块清理
+                    continue  # last_lod 不更新，下一级基于上一级有效 LOD
+                temp_objs.append(lod_obj)
+                export_objects.append((lod_obj, f"SM_{building_name}_LOD{i}"))
+                last_lod = lod_obj
+
+            # ── 阶段 5: Origin 设置与 Transform 应用 ──
+            if apply_transform:
+                eu.apply_origin_and_transform([o for o, _ in export_objects], obj)
+
+            # ── 阶段 6: 逐对象导出 ──
+            ext = 'fbx' if export_format == 'FBX' else 'gltf'
+            for exp_obj, filename in export_objects:
+                filepath = str(meshes_dir / f"{filename}.{ext}")
+                eu.export_to_engine([exp_obj], filepath, target_engine, export_format)
+
+            # ── 阶段 6.5: 纹理归档到 textures/ 目录 ──
+            if export_format == 'GLTF':
+                moved = eu.reorganize_gltf_textures(meshes_dir, textures_dir)
+                if moved:
+                    eu.log(f"[BN Export] Moved {moved} texture(s) to {textures_dir}")
+            elif export_format == 'FBX':
+                moved = eu.reorganize_fbx_textures(meshes_dir, textures_dir)
+                if moved:
+                    eu.log(f"[BN Export] Moved {moved} texture(s) to {textures_dir}")
+
+            self.report({'INFO'}, f"Exported {len(export_objects)} LOD(s) to {meshes_dir}")
+        except Exception as e:
+            import traceback
+            eu.log(f"ERROR: [BN Export] {e}")
+            eu.log(traceback.format_exc())
+            self.report({'ERROR'}, f"Export failed: {e}")
+            return {'CANCELLED'}
+        finally:
+            # ── 清理所有临时对象 ──
+            for tmp in temp_objs:
+                eu._safe_delete_object(tmp)
+            eu._cleanup_orphan_meshes()
+            eu.log(f"[BN Export] === Export finished: {building_name} ===")
+            eu.set_log_file(None)  # 重置日志文件，避免影响后续操作
+
         return {'FINISHED'}

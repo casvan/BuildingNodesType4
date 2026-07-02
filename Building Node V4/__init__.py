@@ -69,6 +69,7 @@ from . import operators
 from . import tree
 from . import geometry_interface
 from . import properties
+from . import export_utils
 
 # Re-export commonly used symbols for backward compatibility
 from .nodeitems import nodeitems_utils
@@ -93,7 +94,7 @@ _classes = {}
 for _mod in [
     categories, exceptions, nodeitems, sockets, settings,
     base_node, shapes, building, nodes, panels, operators,
-    tree, geometry_interface, properties
+    tree, geometry_interface, properties, export_utils
 ]:
     for _name in dir(_mod):
         _member = getattr(_mod, _name)
@@ -247,6 +248,7 @@ def register():
 
     _ni_module.nodeitems_utils.register_node_categories('CUSTOM_NODES', get_node_categories())
     bpy.types.Object.building_props = bpy.props.PointerProperty(type=_props_module.ObjectProperties)
+    bpy.types.Scene.bn_export_settings = bpy.props.PointerProperty(type=_props_module.ExportSettings)
     bpy.app.handlers.depsgraph_update_post.append(update_active_object)
     bpy.app.handlers.load_post.append(update_tree_timer)
     bpy.app.timers.register(update_tree_timer, persistent=True)
@@ -278,6 +280,8 @@ def unregister():
     _remove_handler(bpy.app.handlers.depsgraph_update_post, update_active_object.__name__)
     if hasattr(bpy.types.Object, 'building_props'):
         del bpy.types.Object.building_props
+    if hasattr(bpy.types.Scene, 'bn_export_settings'):
+        del bpy.types.Scene.bn_export_settings
     try:
         _ni_module.nodeitems_utils.unregister_node_categories('CUSTOM_NODES')
     except KeyError:

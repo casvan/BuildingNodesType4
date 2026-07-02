@@ -21,6 +21,7 @@ class ObjectPanel(Panel):
     bl_region_type = "UI"
     bl_category = "Building nodes"
     bl_label = "Building properties"
+    bl_order = 0
 
     def draw(self, context):
         col = self.layout.column()
@@ -52,7 +53,52 @@ class PanelPanel(Panel):
     bl_region_type = "UI"
     bl_category = "Building nodes"
     bl_label = "Panel properties"
+    bl_order = 1
 
     def draw(self, context):
         col = self.layout.column()
         col.operator("bn.edit_panel_attributes", text="Set scope").operation = 'set_scope'
+
+
+class ExportPanel(Panel):
+    bl_idname = "VIEW3D_PT_ExportPanel"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Building nodes"
+    bl_label = "Export Building"
+    bl_order = 2
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.object
+        return bool(obj and obj.building_props and obj.building_props.building_style)
+
+    def draw(self, context):
+        layout = self.layout
+        settings = context.scene.bn_export_settings
+        col = layout.column(align=True)
+
+        # 内联显示导出参数
+        col.prop(settings, 'output_path', text="Output")
+        col.prop(settings, 'target_engine', text="Engine")
+        col.prop(settings, 'export_format', text="Format")
+        col.prop(settings, 'lod_levels', text="LOD Levels")
+        col.prop(settings, 'lod_ratio', text="LOD Ratio", slider=True)
+        col.prop(settings, 'apply_transform', text="Apply Transform")
+
+        col.separator()
+        col.operator("bn.export_building", text="Export Building", icon='EXPORT')
+
+        # 提示信息
+        # 注意：导出 LOD 是否可用取决于是否在 PanelNode 上配置了 lod_model，
+        # 与 ObjectPanel 中的 use_lod 视口预览开关无关。
+        obj = context.object
+        if obj and obj.building_props and obj.building_props.building_style:
+            col.label(text=f"Active: {obj.name}", icon='OBJECT_DATA')
+            style = obj.building_props.building_style
+            has_lod_panels = (style.inst_col_lod is not None
+                              and len(style.inst_col_lod.objects) > 0)
+            if has_lod_panels:
+                col.label(text="LOD1 panels ready", icon='CHECKMARK')
+            else:
+                col.label(text="LOD1 not configured", icon='INFO')
