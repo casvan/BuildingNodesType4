@@ -2,7 +2,7 @@ import bpy
 
 
 class GeometryTreeInterface:
-    VERSION = "0.13"
+    VERSION = "0.14"
     VERSION_KEY = 'bn_version'
 
     def __init__(self, mod):
@@ -67,6 +67,7 @@ class GeometryTreeInterface:
         # New nodes for realize instances
         realize_n = tree.nodes.new('GeometryNodeRealizeInstances')
         flip_faces_n = tree.nodes.new('GeometryNodeFlipFaces')
+        merge_n = tree.nodes.new('GeometryNodeMergeByDistance')
         named_attr_n = tree.nodes.new('GeometryNodeInputNamedAttribute')
         switch_n = tree.nodes.new('GeometryNodeSwitch')
         switch_n.input_type = 'GEOMETRY'
@@ -127,7 +128,8 @@ class GeometryTreeInterface:
         tree.links.new(realize_n.inputs[0], join_n.outputs[0])
         tree.links.new(switch_n.inputs['False'], join_n.outputs[0])
         tree.links.new(flip_faces_n.inputs['Mesh'], realize_n.outputs[0])
-        tree.links.new(switch_n.inputs['True'], flip_faces_n.outputs['Mesh'])
+        tree.links.new(merge_n.inputs['Geometry'], flip_faces_n.outputs['Mesh'])
+        tree.links.new(switch_n.inputs['True'], merge_n.outputs['Geometry'])
         tree.links.new(flip_faces_n.inputs['Selection'], named_attr_n.outputs['Attribute'])
         tree.links.new(switch_n.inputs['Switch'], in_n.outputs['Realize Instances'])
         tree.links.new(out_n.inputs[0], switch_n.outputs[0])
@@ -170,6 +172,9 @@ class GeometryTreeInterface:
             named_attr_n.data_type = 'BOOLEAN'
         named_attr_n.inputs['Name'].default_value = "Is mirrored"
 
+        # Merge by Distance after flip faces
+        merge_n.inputs['Distance'].default_value = 0.01
+
         # arrange nodes visually
         in_n.location = (-800, 0)
         obj_n.location = (-600, 150)
@@ -185,8 +190,9 @@ class GeometryTreeInterface:
         join_n.location = (200, 100)
         realize_n.location = (400, 200)
         flip_faces_n.location = (550, 200)
+        merge_n.location = (650, 200)
         named_attr_n.location = (550, 50)
-        switch_n.location = (700, 100)
+        switch_n.location = (750, 150)
         out_n.location = (900, 100)
 
     def update_modifier_interface(self):

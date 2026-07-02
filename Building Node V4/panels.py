@@ -40,7 +40,7 @@ class ObjectPanel(Panel):
             row2 = row.row(align=True)
             row2.menu(StyleOperationsMenu.bl_idname, text='', icon='DOWNARROW_HLT')
             row = col.row(align=True, heading="LOD:")
-            row.prop(props, 'use_lod', text='Use LOD Models')
+            row.prop(props, 'use_lod', text='Preview LOD')
             col.template_ID(props, 'building_style', new="bn.add_new_building_style",
                             unlink="bn.unlink_building_style")
         else:
