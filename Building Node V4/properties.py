@@ -149,3 +149,18 @@ class ExportSettings(bpy.types.PropertyGroup):
         description="Apply origin (bottom center) and rotation/scale to all LOD objects",
         default=True,
     )
+    generate_hlod: bpy.props.BoolProperty(
+        name="Generate HLOD",
+        description="Generate HLOD (Hierarchical LOD) mesh for distant rendering",
+        default=False,
+    )
+    bake_hlod_textures: bpy.props.BoolProperty(
+        name="Bake HLOD Textures",
+        description="Automatically bake Base Color and Normal textures for HLOD using Cycles (only effective when Generate HLOD is enabled)",
+        default=False,
+    )
+    hlod_texture_size: bpy.props.IntProperty(
+        name="HLOD Texture Size",
+        description="Texture size for HLOD baked textures (square, pixels per side)",
+        default=512, min=128, max=2048,
+    )

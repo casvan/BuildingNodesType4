@@ -374,6 +374,9 @@ class ExportBuildingOperator(Operator):
         lod_levels = settings.lod_levels
         lod_ratio = settings.lod_ratio
         apply_transform = settings.apply_transform
+        generate_hlod = settings.generate_hlod
+        bake_hlod_textures = settings.bake_hlod_textures
+        hlod_texture_size = settings.hlod_texture_size
 
         obj = context.object
         building_name = obj.name
@@ -439,6 +442,20 @@ class ExportBuildingOperator(Operator):
                 temp_objs.append(lod_obj)
                 export_objects.append((lod_obj, f"SM_{building_name}_LOD{i}"))
                 last_lod = lod_obj
+
+            # ── 阶段 3: HLOD 生成 + 纹理烘焙（可选）──
+            hlod_obj = None
+            if generate_hlod:
+                eu.log("[BN Export] Stage 3: HLOD generation")
+                hlod_obj = eu.prepare_hlod_mesh(obj, context)
+                temp_objs.append(hlod_obj)
+                if bake_hlod_textures:
+                    eu.log("[BN Export] HLOD texture baking enabled")
+                    baked_mat, bake_warnings = eu.bake_hlod_textures(
+                        lod0_obj, hlod_obj, building_dir, hlod_texture_size)
+                    for w in bake_warnings:
+                        eu.log(f"WARNING: [BN Export] HLOD bake: {w}")
+                export_objects.append((hlod_obj, f"HLOD_{building_name}"))
 
             # ── 阶段 5: Origin 设置与 Transform 应用 ──
             if apply_transform:

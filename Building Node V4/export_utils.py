@@ -52,14 +52,26 @@ def bake_non_destructive(obj, use_lod, context):
     obj_copy.name = f"{obj.name}_bake_lod{'1' if use_lod else '0'}"
     context.collection.objects.link(obj_copy)
 
-    # obj.copy() 会复制修饰器栈，先清除所有修饰器避免重复 GN 修饰器叠加导致空输出
-    while obj_copy.modifiers:
-        obj_copy.modifiers.remove(obj_copy.modifiers[0])
-    # 重新创建唯一的 GN 修饰器
+    # 仅移除 GN 修改器（避免 obj.copy() 复制的 GN 与重新创建的 GN 叠加导致空输出），
+    # 保留用户添加的非 GN 修改器（尺寸、变换等），使其效果反映在 LOD 烘焙结果中
     src_mod = obj.building_props.get_modifier()
+    gn_index = 0
     if src_mod:
+        # 记录 GN 修改器在原始栈中的索引位置
+        gn_index = next((i for i, m in enumerate(obj.modifiers) if m == src_mod or m.name == src_mod.name), 0)
+        # 在副本上仅移除 GN 修改器（按名称匹配）
+        for mod in list(obj_copy.modifiers):
+            if mod.name == src_mod.name:
+                obj_copy.modifiers.remove(mod)
+        # 重新创建唯一的 GN 修饰器
         new_mod = obj_copy.modifiers.new(src_mod.name, src_mod.type)
         new_mod.node_group = src_mod.node_group
+        # 将 GN 修改器移动到原始栈位置，保持非 GN 修改器的执行顺序
+        # （GN 前的修改器修改基础网格→GN 处理→GN 后的修改器修改 GN 输出）
+        try:
+            bpy.ops.object.modifier_move_to_index(modifier=new_mod.name, index=gn_index)
+        except Exception as e:
+            log(f"WARNING: [BN Export] modifier_move_to_index failed: {e}")
 
     # 先设置 use_lod（独立于原对象的视口预览开关），再设置 building_style。
     # 顺序很重要：若先设 building_style，update_style 回调会用副本继承的（可能错误的）
@@ -1024,3 +1036,440 @@ def _cleanup_orphan_meshes():
     for mesh in list(bpy.data.meshes):
         if mesh.users == 0:
             bpy.data.meshes.remove(mesh)
+
+
+def prepare_hlod_mesh(obj, context):
+    # 1. 复制建筑对象的 obj.data（原始输入网格，不含面板实例化），创建新对象
+    hlod_obj = obj.copy()
+    hlod_obj.data = obj.data.copy()
+    hlod_obj.name = f"{obj.name}_HLOD"
+
+    # 2. 先清除副本的 building_style 指针，避免后续激活对象时触发 update_style 回调
+    #    重新应用 GN 修改器（这会导致 HLOD 包含 Hostage tree 处理后的几何）
+    #    必须在移除 GN 修改器之前清除，否则 update_style 回调会报错
+    hlod_obj.building_props.building_style = None
+
+    # 3. 通过 obj.building_props.get_modifier() 识别 GN 修改器，仅移除该修改器，保留其他修改器（尺寸、变换等）
+    #    注意：gn_mod 是原对象上的修改器，hlod_obj 上的是副本，需要通过名称匹配。
+    gn_mod = obj.building_props.get_modifier()
+    if gn_mod:
+        for mod in list(hlod_obj.modifiers):
+            if mod.name == gn_mod.name:
+                hlod_obj.modifiers.remove(mod)
+
+    # 4. 将新对象链接到场景集合
+    context.collection.objects.link(hlod_obj)
+
+    # 5. 激活并选中新对象，逐一应用剩余修改器（每个调用独立 try/except 异常隔离）
+    #    修改器仅作用于墙体（obj.data），应在合并 roof_geom 之前应用
+    bpy.ops.object.select_all(action='DESELECT')
+    hlod_obj.select_set(True)
+    context.view_layer.objects.active = hlod_obj
+    for mod in list(hlod_obj.modifiers):
+        try:
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        except Exception as e:
+            log(f"WARNING: Failed to apply modifier {mod.name} on HLOD: {e}")
+            try:
+                hlod_obj.modifiers.remove(mod)
+            except Exception:
+                pass
+
+    # 6. 合并 roof_geom 几何到 HLOD 网格（屋顶已由 GN 生成，独立于 obj.data）
+    #    roof_geom 与 obj.data 在同一世界空间，可直接合并
+    roof_geom = obj.building_props.roof_geom
+    if roof_geom and roof_geom.data and len(roof_geom.data.polygons) > 0:
+        import bmesh
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(hlod_obj.data)
+            # 记录当前材质数（用于 roof 材质索引偏移）
+            base_mat_count = len(hlod_obj.data.materials)
+            # 将 roof_geom 的材质 append 到 HLOD，构建索引映射
+            roof_mat_offset = base_mat_count
+            for mat in roof_geom.data.materials:
+                hlod_obj.data.materials.append(mat)
+            # 追加 roof_geom 的面，偏移材质索引和顶点坐标
+            vert_map = {}
+            for roof_face in roof_geom.data.polygons:
+                new_verts = []
+                for vi in roof_face.vertices:
+                    if vi not in vert_map:
+                        new_vert = bm.verts.new(roof_geom.data.vertices[vi].co)
+                        vert_map[vi] = new_vert
+                    new_verts.append(vert_map[vi])
+                try:
+                    new_face = bm.faces.new(new_verts)
+                    # 偏移材质索引：roof_face.material_index 是 roof_geom 内的索引，
+                    # 加上 roof_mat_offset 得到 HLOD 上的全局索引
+                    new_face.material_index = roof_face.material_index + roof_mat_offset
+                except ValueError as e:
+                    # 面顶点重复（退化面）时跳过
+                    log(f"WARNING: Skipping degenerate roof face in HLOD: {e}")
+            bm.to_mesh(hlod_obj.data)
+            bm.free()
+        except Exception as e:
+            log(f"WARNING: 合并 roof_geom 到 HLOD 失败: {e}")
+            try:
+                bm.free()
+            except Exception:
+                pass
+
+    # 7. 返回 HLOD 对象（UV 重新展开在 bake_hlod_textures 中执行，此函数不做 UV 处理）
+    return hlod_obj
+
+
+def _temp_replace_bsdf_with_emission(materials):
+    """临时将材质的 Principled BSDF 替换为 Emission 节点（发射 Base Color），
+    供 EMIT bake 捕获 Base Color 颜色。
+    返回备份列表 [(mat, bsdf_node, emission_node, output_node, original_from, original_to)]。"""
+    backups = []
+    for mat in materials:
+        if mat is None or not mat.use_nodes or mat.node_tree is None:
+            continue
+        nt = mat.node_tree
+        # 查找 Principled BSDF 节点
+        bsdf_node = None
+        for node in nt.nodes:
+            if node.type == 'BSDF_PRINCIPLED':
+                bsdf_node = node
+                break
+        if bsdf_node is None:
+            continue
+        # 查找 Material Output 节点
+        output_node = None
+        for node in nt.nodes:
+            if node.type == 'OUTPUT_MATERIAL':
+                output_node = node
+                break
+        if output_node is None:
+            continue
+        # 记录 Output Surface 的原始输入连接（用于恢复）
+        surface_input = output_node.inputs['Surface']
+        original_from = None
+        original_to = None
+        if surface_input.links:
+            link = surface_input.links[0]
+            original_from = link.from_socket
+            original_to = link.to_socket
+        # 创建临时 Emission 节点
+        emission_node = nt.nodes.new('ShaderNodeEmission')
+        # 将 BSDF 的 Base Color 连接到 Emission 的 Color
+        base_color_input = bsdf_node.inputs['Base Color']
+        if base_color_input.links:
+            # Base Color 来自其他节点，连接同一源到 Emission Color
+            nt.links.new(base_color_input.links[0].from_socket, emission_node.inputs['Color'])
+        else:
+            # Base Color 为常量，复制默认值
+            emission_node.inputs['Color'].default_value = base_color_input.default_value
+        # 将 Emission 连接到 Output Surface（替换 BSDF 连接）
+        nt.links.new(emission_node.outputs['Emission'], output_node.inputs['Surface'])
+        backups.append((mat, bsdf_node, emission_node, output_node, original_from, original_to))
+    return backups
+
+
+def _restore_bsdf_materials(backups):
+    """根据备份恢复 BSDF 连接，删除临时 Emission 节点。"""
+    for mat, bsdf_node, emission_node, output_node, original_from, original_to in backups:
+        try:
+            nt = mat.node_tree
+            if nt is None:
+                continue
+            # 恢复 Output Surface 的原始连接
+            if original_from is not None and original_to is not None:
+                nt.links.new(original_from, original_to)
+            # 删除临时 Emission 节点
+            if emission_node in nt.nodes:
+                nt.nodes.remove(emission_node)
+        except Exception as e:
+            log(f"WARNING: 恢复 BSDF 材质失败: {e}")
+
+
+def _image_nonempty(img):
+    """使用 foreach_get 读取像素数据，统计非黑像素数，返回 int。"""
+    import array
+    if img is None:
+        return 0
+    try:
+        width = img.size[0]
+        height = img.size[1]
+        channels = img.channels
+        pixel_count = width * height * channels
+        pixels = array.array('f', [0.0] * pixel_count)
+        img.pixels.foreach_get(pixels)
+        count = 0
+        threshold = 0.001
+        # 每 channels 个浮点数为一个像素，判断是否有非零通道
+        for i in range(0, pixel_count, channels):
+            is_black = True
+            for c in range(channels):
+                if pixels[i + c] > threshold:
+                    is_black = False
+                    break
+            if not is_black:
+                count += 1
+        return count
+    except Exception as e:
+        log(f"WARNING: 读取图像像素失败: {e}")
+        return 0
+
+
+def bake_hlod_textures(lod0_obj, hlod_obj, output_dir, image_size=512):
+    """烘焙 HLOD 贴图（Base Color + Normal），返回 (material | None, warnings_list)。
+    lod0_obj 为源网格（高精度），hlod_obj 为目标网格（低精度，已合并简化）。
+    烘焙后在 HLOD 材质上挂载内存图像 datablock，并保存 PNG 到 output_dir/textures/。
+    所有阶段包裹在 try/finally 中确保状态恢复。"""
+    warnings = []
+    baked_material = None
+
+    # 状态保存变量（finally 中按非 None 判断是否需要恢复）
+    scene = None
+    prev_engine = None
+    prev_samples = None
+    prev_denoising = None
+    prev_active = None
+    prev_selected = None
+    prev_mode = None
+    prev_bake = None
+    orig_materials = None
+    images_valid = False
+
+    try:
+        # ===== 阶段 A：前置检查与 HLOD UV 重新展开 =====
+        # 1. 对象非空检查
+        if lod0_obj is None or hlod_obj is None:
+            return None, ["warning: lod0_obj 或 hlod_obj 为空，跳过 HLOD 烘焙"]
+        if lod0_obj.type != 'MESH' or hlod_obj.type != 'MESH':
+            return None, ["warning: lod0_obj 或 hlod_obj 非 MESH 类型，跳过 HLOD 烘焙"]
+
+        scene = bpy.context.scene
+        # 保存原始引擎（在 Cycles 测试之前保存，确保能恢复用户原引擎）
+        prev_engine = scene.render.engine
+
+        # 2. Cycles 可用性检查
+        try:
+            scene.render.engine = 'CYCLES'
+        except Exception as e:
+            return None, [f"warning: 无法切换到 Cycles 引擎: {e}，跳过 HLOD 烘焙"]
+
+        # 3. 强制重新展开 HLOD UV（继承自基础网格的 UV 不可用，存在重叠/拉伸/接缝错位）
+        try:
+            # 清空所有现有 UV 层（while 循环 remove，不用 clear()）
+            while hlod_obj.data.uv_layers:
+                hlod_obj.data.uv_layers.remove(hlod_obj.data.uv_layers[0])
+            # 创建新 UV 层
+            hlod_obj.data.uv_layers.new(name="UVMap")
+            # Smart UV Project 自动按角度分岛（≈66°）
+            bpy.context.view_layer.objects.active = hlod_obj
+            bpy.ops.object.mode_set(mode='EDIT')
+            bpy.ops.mesh.select_all(action='SELECT')
+            bpy.ops.uv.smart_project(angle_limit=1.15)
+            bpy.ops.object.mode_set(mode='OBJECT')
+        except Exception as e:
+            log(f"WARNING: HLOD UV 重新展开失败: {e}")
+            # 确保回到 OBJECT 模式
+            try:
+                if hlod_obj.mode != 'OBJECT':
+                    bpy.ops.object.mode_set(mode='OBJECT')
+            except Exception:
+                pass
+            return None, [f"warning: HLOD UV 重新展开失败: {e}，跳过 HLOD 烘焙"]
+
+        # 验证 UV 非空
+        if not hlod_obj.data.uv_layers:
+            return None, ["warning: HLOD UV 重新展开后 UV 层为空，跳过 HLOD 烘焙"]
+
+        # ===== 阶段 B：状态保存与环境切换 =====
+        # 4. 保存状态
+        prev_samples = scene.cycles.samples
+        prev_denoising = scene.cycles.use_denoising
+        prev_active = bpy.context.view_layer.objects.active
+        prev_selected = [o for o in bpy.context.selected_objects]
+        prev_mode = lod0_obj.mode if lod0_obj else None
+        prev_bake = {
+            'bake_type': scene.cycles.bake_type,
+            'use_selected_to_active': scene.render.bake.use_selected_to_active,
+            'cage_extrusion': scene.render.bake.cage_extrusion,
+            'margin': scene.render.bake.margin,
+            'use_clear': scene.render.bake.use_clear,
+            'normal_space': scene.render.bake.normal_space,
+        }
+
+        # 5. 备份 HLOD 原材质（烘焙失败时恢复）
+        orig_materials = list(hlod_obj.data.materials)
+
+        # 6. 切换 Cycles 烘焙环境
+        scene.render.engine = 'CYCLES'
+        scene.cycles.samples = 16
+        scene.cycles.use_denoising = True
+
+        # ===== 阶段 C：烘焙目标准备 =====
+        # 7. 创建内存图像（不要设置 filepath，否则 Blender 会从磁盘重载清空内存像素）
+        name = hlod_obj.name.replace('_HLOD', '')
+        image_bc = bpy.data.images.new(f"HLOD_{name}_BC", image_size, image_size, alpha=False)
+        image_bc.colorspace_settings.name = 'sRGB'
+        image_n = bpy.data.images.new(f"HLOD_{name}_N", image_size, image_size, alpha=False)
+        image_n.colorspace_settings.name = 'Non-Color'
+
+        # 8. 构建烘焙材质 M_HLOD_{name}_Baked（BSDF 必须连接到 Output Surface）
+        baked_material = bpy.data.materials.new(name=f"M_HLOD_{name}_Baked")
+        baked_material.use_nodes = True
+        nt = baked_material.node_tree
+        # 清空默认节点（while 循环 remove）
+        while nt.nodes:
+            nt.nodes.remove(nt.nodes[0])
+        bc_tex_node = nt.nodes.new('ShaderNodeTexImage')
+        bc_tex_node.image = image_bc
+        n_tex_node = nt.nodes.new('ShaderNodeTexImage')
+        n_tex_node.image = image_n
+        normal_map_node = nt.nodes.new('ShaderNodeNormalMap')
+        bsdf_node = nt.nodes.new('ShaderNodeBsdfPrincipled')
+        output_node = nt.nodes.new('ShaderNodeOutputMaterial')
+        # 连接节点：ImageTex → BSDF → Output（不能 Image Texture 直连 Output）
+        nt.links.new(bc_tex_node.outputs['Color'], bsdf_node.inputs['Base Color'])
+        nt.links.new(n_tex_node.outputs['Color'], normal_map_node.inputs['Color'])
+        nt.links.new(normal_map_node.outputs['Normal'], bsdf_node.inputs['Normal'])
+        nt.links.new(bsdf_node.outputs['BSDF'], output_node.inputs['Surface'])
+
+        # 9. 替换 HLOD 材质槽（用 while pop 清空，不用 clear()）
+        while len(hlod_obj.data.materials) > 0:
+            hlod_obj.data.materials.pop(index=0)
+        hlod_obj.data.materials.append(baked_material)
+
+        # ===== 阶段 D：烘焙执行 =====
+        # 10. 烘焙 Base Color（EMIT + BSDF→Emission 临时替换）
+        #     实测 Blender 5.1 的 DIFFUSE bake 在无光照场景下只捕获极暗颜色，改用 EMIT bake
+        bsdf_backups = _temp_replace_bsdf_with_emission(lod0_obj.data.materials)
+        try:
+            # 配置烘焙
+            scene.cycles.bake_type = 'EMIT'
+            scene.render.bake.use_selected_to_active = True
+            scene.render.bake.margin = 16
+            # 动态计算 cage_extrusion：基于 LOD0 与 HLOD 包围盒最大差值
+            # 确保阳台、屋檐等凸出部分也能被射线命中
+            lod0_dims = lod0_obj.dimensions
+            hlod_dims = hlod_obj.dimensions
+            max_diff = max(lod0_dims.x - hlod_dims.x,
+                           lod0_dims.y - hlod_dims.y,
+                           lod0_dims.z - hlod_dims.z) * 0.5  # 半差值
+            scene.render.bake.cage_extrusion = max(0.5, max_diff * 1.2)  # 20% 余量，最小 0.5m
+            scene.render.bake.use_clear = True
+            # 活动节点设为 BC ImageTex
+            baked_material.node_tree.nodes.active = bc_tex_node
+            # 选择 LOD0（源）、激活 HLOD（目标）
+            bpy.ops.object.select_all(action='DESELECT')
+            lod0_obj.select_set(True)
+            bpy.context.view_layer.objects.active = hlod_obj
+            bpy.ops.object.bake()
+        except RuntimeError as e:
+            log(f"WARNING: Base Color 烘焙失败: {e}")
+            warnings.append(f"warning: Base Color 烘焙失败: {e}")
+        except Exception as e:
+            log(f"WARNING: Base Color 烘焙异常: {e}")
+            warnings.append(f"warning: Base Color 烘焙异常: {e}")
+        finally:
+            # 立即恢复 LOD0 BSDF
+            _restore_bsdf_materials(bsdf_backups)
+
+        # 11. 烘焙 Normal（Tangent 空间，不翻转 LOD0 法线）
+        try:
+            scene.cycles.bake_type = 'NORMAL'
+            scene.render.bake.normal_space = 'TANGENT'
+            baked_material.node_tree.nodes.active = n_tex_node
+            bpy.ops.object.bake()
+        except RuntimeError as e:
+            log(f"WARNING: Normal 烘焙失败: {e}")
+            warnings.append(f"warning: Normal 烘焙失败: {e}")
+        except Exception as e:
+            log(f"WARNING: Normal 烘焙异常: {e}")
+            warnings.append(f"warning: Normal 烘焙异常: {e}")
+
+        # ===== 阶段 E：验证、保存与恢复 =====
+        # 12. 空烘焙检测
+        bc_nonempty = _image_nonempty(image_bc)
+        n_nonempty = _image_nonempty(image_n)
+        if bc_nonempty > 0 and n_nonempty > 0:
+            images_valid = True
+        else:
+            if bc_nonempty == 0:
+                warnings.append("warning: Base Color 烘焙结果为空（全黑），跳过保存")
+            if n_nonempty == 0:
+                warnings.append("warning: Normal 烘焙结果为空（全黑），跳过保存")
+            log(f"WARNING: HLOD 烘焙结果为空 (BC={bc_nonempty}, N={n_nonempty})")
+
+        # 13. 保存贴图到磁盘（仅当烘焙成功）
+        if images_valid:
+            try:
+                from pathlib import Path
+                tex_dir = Path(output_dir) / "textures"
+                tex_dir.mkdir(parents=True, exist_ok=True)
+                bc_path = tex_dir / f"T_HLOD_{name}_BC.png"
+                n_path = tex_dir / f"T_HLOD_{name}_N.png"
+                image_bc.save_render(str(bc_path))
+                image_n.save_render(str(n_path))
+                # save_render 后设置 filepath（使 FBX 导出器 path_mode='NONE' 能定位磁盘文件）
+                image_bc.filepath = str(bc_path)
+                image_n.filepath = str(n_path)
+                log(f"[BN Export] HLOD 贴图已保存: {bc_path}, {n_path}")
+            except Exception as e:
+                log(f"WARNING: 保存 HLOD 贴图失败: {e}")
+                warnings.append(f"warning: 保存 HLOD 贴图失败: {e}，材质仍可用（内存图像）")
+    finally:
+        # 14. 恢复状态
+        if scene is not None:
+            try:
+                if prev_engine is not None:
+                    scene.render.engine = prev_engine
+                if prev_samples is not None:
+                    scene.cycles.samples = prev_samples
+                if prev_denoising is not None:
+                    scene.cycles.use_denoising = prev_denoising
+                # 恢复 bake 专用设置（避免残留影响用户后续手动烘焙）
+                if prev_bake is not None:
+                    try:
+                        scene.cycles.bake_type = prev_bake['bake_type']
+                        scene.render.bake.use_selected_to_active = prev_bake['use_selected_to_active']
+                        scene.render.bake.cage_extrusion = prev_bake['cage_extrusion']
+                        scene.render.bake.margin = prev_bake['margin']
+                        scene.render.bake.use_clear = prev_bake['use_clear']
+                        scene.render.bake.normal_space = prev_bake['normal_space']
+                    except Exception as e:
+                        log(f"WARNING: 恢复 bake 设置失败: {e}")
+            except Exception as e:
+                log(f"WARNING: 恢复场景状态失败: {e}")
+
+        # 恢复 LOD0 模式（需在恢复选择前处理）
+        try:
+            if prev_mode is not None and lod0_obj is not None and lod0_obj.mode != prev_mode:
+                bpy.context.view_layer.objects.active = lod0_obj
+                bpy.ops.object.mode_set(mode=prev_mode)
+        except Exception as e:
+            log(f"WARNING: 恢复 LOD0 模式失败: {e}")
+
+        # 恢复原活动/选择对象
+        try:
+            if prev_active is not None:
+                bpy.context.view_layer.objects.active = prev_active
+            if prev_selected is not None:
+                bpy.ops.object.select_all(action='DESELECT')
+                for o in prev_selected:
+                    try:
+                        o.select_set(True)
+                    except Exception:
+                        pass
+        except Exception as e:
+            log(f"WARNING: 恢复选择状态失败: {e}")
+
+        # 若烘焙失败：恢复 HLOD 原材质（while pop 清空，不用 clear()）
+        if orig_materials is not None and not images_valid:
+            try:
+                while len(hlod_obj.data.materials) > 0:
+                    hlod_obj.data.materials.pop(index=0)
+                for mat in orig_materials:
+                    hlod_obj.data.materials.append(mat)
+                baked_material = None
+            except Exception as e:
+                log(f"WARNING: 恢复 HLOD 原材质失败: {e}")
+
+    # 15. 返回 (baked_material | None, warnings)
+    return (baked_material, warnings)
