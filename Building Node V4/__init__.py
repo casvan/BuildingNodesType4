@@ -1,7 +1,9 @@
 """
 Building Nodes V4 - Procedural Building Modeling Tool for Blender.
-Architecture: Modular design with clear separation of concerns.
-See docs/dependencies.md for module dependency documentation.
+Copyright (C) 2021 Soluyanov Sergey
+Copyright (C) 2026 Azen
+
+License: GPLv3
 """
 import sys
 import traceback
