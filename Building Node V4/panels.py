@@ -89,9 +89,7 @@ class ExportPanel(Panel):
         col.separator()
         col.prop(settings, 'generate_hlod', text="Generate HLOD")
         if settings.generate_hlod:
-            hlod_col = col.column(align=True)
-            hlod_col.prop(settings, 'bake_hlod_textures', text="Bake Textures")
-            hlod_col.prop(settings, 'hlod_texture_size', text="Texture Size")
+            col.prop(settings, 'hlod_texture_size', text="Texture Size")
 
         col.separator()
         col.operator("bn.export_building", text="Export Building", icon='EXPORT')

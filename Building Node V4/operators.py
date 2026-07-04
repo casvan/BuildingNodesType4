@@ -375,7 +375,6 @@ class ExportBuildingOperator(Operator):
         lod_ratio = settings.lod_ratio
         apply_transform = settings.apply_transform
         generate_hlod = settings.generate_hlod
-        bake_hlod_textures = settings.bake_hlod_textures
         hlod_texture_size = settings.hlod_texture_size
 
         obj = context.object
@@ -386,9 +385,6 @@ class ExportBuildingOperator(Operator):
         meshes_dir.mkdir(parents=True, exist_ok=True)
         textures_dir.mkdir(parents=True, exist_ok=True)
 
-        # 设置日志文件（输出到导出目录）
-        log_path = str(building_dir / "export_log.txt")
-        eu.set_log_file(log_path)
         eu.log(f"[BN Export] === Start export: {building_name} ===")
         eu.log(f"[BN Export] output={output_path}, engine={target_engine}, fmt={export_format}, lods={lod_levels}")
 
@@ -443,18 +439,16 @@ class ExportBuildingOperator(Operator):
                 export_objects.append((lod_obj, f"SM_{building_name}_LOD{i}"))
                 last_lod = lod_obj
 
-            # ── 阶段 3: HLOD 生成 + 纹理烘焙（可选）──
+            # ── 阶段 3: HLOD 生成 + 纹理烘焙 ──
             hlod_obj = None
             if generate_hlod:
                 eu.log("[BN Export] Stage 3: HLOD generation")
                 hlod_obj = eu.prepare_hlod_mesh(obj, context)
                 temp_objs.append(hlod_obj)
-                if bake_hlod_textures:
-                    eu.log("[BN Export] HLOD texture baking enabled")
-                    baked_mat, bake_warnings = eu.bake_hlod_textures(
-                        lod0_obj, hlod_obj, building_dir, hlod_texture_size)
-                    for w in bake_warnings:
-                        eu.log(f"WARNING: [BN Export] HLOD bake: {w}")
+                baked_mat, bake_warnings = eu.bake_hlod_textures(
+                    lod0_obj, hlod_obj, building_dir, int(hlod_texture_size))
+                for w in bake_warnings:
+                    eu.log(f"WARNING: [BN Export] HLOD bake: {w}")
                 export_objects.append((hlod_obj, f"HLOD_{building_name}"))
 
             # ── 阶段 5: Origin 设置与 Transform 应用 ──
@@ -490,6 +484,5 @@ class ExportBuildingOperator(Operator):
                 eu._safe_delete_object(tmp)
             eu._cleanup_orphan_meshes()
             eu.log(f"[BN Export] === Export finished: {building_name} ===")
-            eu.set_log_file(None)  # 重置日志文件，避免影响后续操作
 
         return {'FINISHED'}

@@ -154,13 +154,16 @@ class ExportSettings(bpy.types.PropertyGroup):
         description="Generate HLOD (Hierarchical LOD) mesh for distant rendering",
         default=False,
     )
-    bake_hlod_textures: bpy.props.BoolProperty(
-        name="Bake HLOD Textures",
-        description="Automatically bake Base Color and Normal textures for HLOD using Cycles (only effective when Generate HLOD is enabled)",
-        default=False,
-    )
-    hlod_texture_size: bpy.props.IntProperty(
+    hlod_texture_size: bpy.props.EnumProperty(
         name="HLOD Texture Size",
         description="Texture size for HLOD baked textures (square, pixels per side)",
-        default=512, min=128, max=2048,
+        items=[
+            ('128', '128', '128 x 128'),
+            ('256', '256', '256 x 256'),
+            ('512', '512', '512 x 512'),
+            ('1024', '1024', '1024 x 1024'),
+            ('2048', '2048', '2048 x 2048'),
+            ('4096', '4096', '4096 x 4096'),
+        ],
+        default='512',
     )
