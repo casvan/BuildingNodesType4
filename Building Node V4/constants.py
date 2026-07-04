@@ -1,4 +1,4 @@
-"""Centralized constants for Building Nodes V4.
+"""Centralized constants for Building Nodes Type4.
 
 All tolerance values and limits used across modules are defined here
 to avoid magic numbers scattered throughout the codebase.

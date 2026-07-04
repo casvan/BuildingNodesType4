@@ -1,5 +1,5 @@
 """
-Building Nodes V4 - Procedural Building Modeling Tool for Blender.
+Building Nodes Type4 - Procedural Building Modeling Tool for Blender.
 Copyright (C) 2021 Soluyanov Sergey
 Copyright (C) 2026 Azen
 
@@ -20,7 +20,7 @@ from bpy.app.handlers import persistent
 # Plugin Metadata
 # ============================================================
 bl_info = {
-    "name": "Building Nodes V4",
+    "name": "Building Nodes Type4",
     "author": "Original author:Soluyanov Sergey,modified by Azen",
     "version": (4, 0, 0),
     "blender": (5, 0, 0),
