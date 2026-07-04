@@ -17,7 +17,7 @@ def set_log_file(path):
     if _log_file:
         try:
             with open(_log_file, 'w', encoding='utf-8') as f:
-                f.write(f"=== Building Node V4 Export Log ===\n")
+                f.write(f"=== Building Nodes Type4 Export Log ===\n")
                 f.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} ===\n\n")
         except Exception:
             pass
