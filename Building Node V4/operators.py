@@ -324,39 +324,6 @@ class ExportBuildingOperator(Operator):
     bl_label = "Export Building"
     bl_options = {"REGISTER"}
 
-    output_path: bpy.props.StringProperty(
-        name="Output Path",
-        description="Directory where building assets will be exported",
-        subtype='FILE_PATH',
-    )
-    target_engine: EnumProperty(
-        name="Target Engine",
-        items=[
-            ('UNREAL', 'Unreal Engine', ''),
-            ('GODOT', 'Godot', ''),
-            ('UNITY', 'Unity', ''),
-        ],
-        default='GODOT',
-    )
-    export_format: EnumProperty(
-        name="Export Format",
-        items=[
-            ('FBX', 'FBX', ''),
-            ('GLTF', 'glTF 2.0', ''),
-        ],
-        default='GLTF',
-    )
-    lod_levels: bpy.props.IntProperty(
-        name="LOD Levels",
-        description="Number of LOD levels to export (1=LOD0 only, 2=LOD0+LOD1, etc.)",
-        default=2, min=1, max=4,
-    )
-    apply_transform: BoolProperty(
-        name="Apply Transform",
-        description="Apply origin (bottom center) and rotation/scale to all LOD objects",
-        default=True,
-    )
-
     @classmethod
     def poll(cls, context):
         obj = context.object
