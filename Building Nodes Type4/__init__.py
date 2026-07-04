@@ -172,6 +172,16 @@ def update_active_object(scene, depsgraph=None):
 def update_tree_timer(*args):
     from .tree import BuildingStyleTree
     if args: return None
+    # 兜底：检测非 header 路径创建的空 BuildingStyleTree
+    for tree in list(bpy.data.node_groups):
+        if tree.bl_idname == BuildingStyleTree.bl_idname:
+            if len(tree.nodes) == 0 and '_bn_default_populated' not in tree:
+                tree['_bn_default_populated'] = True
+                from .operators import replace_empty_tree_with_default
+                try:
+                    replace_empty_tree_with_default(tree)
+                except Exception:
+                    traceback.print_exc()
     if BuildingStyleTree.was_changes:
         update_trees = []
         for obj in bpy.context.scene.objects:
@@ -189,7 +199,7 @@ def update_tree_timer(*args):
         for tree in update_trees:
             tree.was_changed = False
         BuildingStyleTree.was_changes = False
-    return 0.1
+    return 0.01
 
 
 @persistent

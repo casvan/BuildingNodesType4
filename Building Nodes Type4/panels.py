@@ -1,4 +1,5 @@
 import bpy
+import bmesh
 from bpy.types import Panel, Menu
 from .properties import ObjectProperties
 
@@ -13,6 +14,11 @@ class StyleOperationsMenu(Menu):
         lay.separator()
         lay.operator("bn.link_building_style", text="Link style to selected")
         lay.operator("bn.select_by_style", text="Select with the same style")
+        lay.separator()
+        # 当前面板已有树时，提供"复制当前树"入口（template_ID 的 New 按钮只在 None 时显示）
+        obj = context.object
+        if obj and obj.building_props and obj.building_props.building_style:
+            lay.operator("bn.add_new_building_style", text="Duplicate current style")
 
 
 class ObjectPanel(Panel):
@@ -57,6 +63,30 @@ class PanelPanel(Panel):
 
     def draw(self, context):
         col = self.layout.column()
+        obj = context.object
+        # 显示当前选中 mesh 对象的 panel 尺寸（与 PanelNode 逻辑一致：考虑 scope 顶点）
+        if obj and obj.type == 'MESH':
+            try:
+                if obj.mode == 'EDIT':
+                    bm = bmesh.from_edit_mesh(obj.data)
+                    sc_lay = bm.verts.layers.int.get('Is scope')
+                    verts = [v for v in bm.verts if v[sc_lay]] if sc_lay else list(bm.verts)
+                else:
+                    attr = obj.data.attributes.get('Is scope')
+                    verts = [v for v, a in zip(obj.data.vertices, attr.data.values()) if a.value]\
+                        if attr else obj.data.vertices
+                if verts:
+                    min_x = min(v.co.x for v in verts)
+                    max_x = max(v.co.x for v in verts)
+                    min_y = min(v.co.y for v in verts)
+                    max_y = max(v.co.y for v in verts)
+                    min_z = min(v.co.z for v in verts)
+                    max_z = max(v.co.z for v in verts)
+                    row = col.row(align=True)
+                    row.label(text="Size:")
+                    row.label(text=f"W {max_x - min_x:.3f}  H {max_y - min_y:.3f}  D {max_z - min_z:.3f}")
+            except Exception:
+                pass
         col.operator("bn.edit_panel_attributes", text="Set scope").operation = 'set_scope'
 
 

@@ -222,6 +222,90 @@ class ApplyBuildingStyleOperator(Operator):
         bpy.ops.object.join()
 
 
+def populate_default_tree(tree):
+    """向 BuildingStyleTree 填充默认节点（Panel/Floor/Facade/Style + Roof 链）。"""
+    from mathutils import Vector
+    from .nodes import RoofNode
+
+    panel = tree.nodes.new('bn_PanelNode')
+    floor = tree.nodes.new('bn_FloorNode')
+    facade = tree.nodes.new('bn_FacadeNode')
+    style = tree.nodes.new('bn_BuildingStyleNode')
+    tree.links.new(floor.get_socket('fill', is_input=True), panel.outputs[0])
+    tree.links.new(facade.get_socket('fill', is_input=True), floor.outputs[0])
+    tree.links.new(style.get_socket('facade', is_input=True), facade.outputs[0])
+
+    roof_panel = tree.nodes.new('bn_PanelNode')
+    roof_edge = tree.nodes.new('bn_RoofEdgeNode')
+    roof = tree.nodes.new('bn_RoofNode')
+    # 默认新建的 Building Style 使用 Sloped 屋顶
+    # Blender 程序化赋值不会触发 update_value 回调，需手动触发
+    roof_type_sock = roof.get_socket('roof_type', True)
+    roof_type_sock.value = 'SLOPED'
+    # update_roof_type 需通过类调用，否则会绑定 roof 为 self
+    RoofNode.update_roof_type(roof_type_sock, None)
+    roof_mat = tree.nodes.new('bn_RoofMaterialNode')
+    slope_panel = tree.nodes.new('bn_PanelNode')
+    course = tree.nodes.new('bn_RoofCourseNode')
+    slope = tree.nodes.new('bn_RoofSlopeNode')
+    tree.links.new(roof_edge.get_socket('fill', is_input=True), roof_panel.outputs[0])
+    tree.links.new(roof.get_socket('top', is_input=True), roof_edge.outputs[0])
+    tree.links.new(roof.get_socket('material', is_input=True), roof_mat.outputs[0])
+    tree.links.new(course.get_socket('fill', is_input=True), slope_panel.outputs[0])
+    tree.links.new(slope.get_socket('fill', is_input=True), course.outputs[0])
+    tree.links.new(roof.get_socket('courses', is_input=True), slope.outputs[0])
+    tree.links.new(style.get_socket('roof', is_input=True), roof.outputs[0])
+
+    panel.location = Vector((0, 0))
+    floor.location = Vector((250, 0))
+    facade.location = Vector((500, 0))
+    roof_panel.location = Vector((0, -300))
+    roof_edge.location = Vector((250, -300))
+    roof.location = Vector((500, -300))
+    roof_mat.location = Vector((500, -500))
+    slope_panel.location = Vector((0, -700))
+    course.location = Vector((250, -700))
+    slope.location = Vector((500, -700))
+    style.location = Vector((750, -150))
+
+
+def create_default_tree_copy(name="BuildingStyle"):
+    """创建默认节点树的副本。模板树临时创建并立即删除，不暴露给用户。"""
+    from .tree import BuildingStyleTree
+    # 临时创建模板树（用户不可见，仅在此次调用内存在）
+    template = bpy.data.node_groups.new("__bn_default_template__", BuildingStyleTree.bl_idname)
+    try:
+        populate_default_tree(template)
+        # 复制模板得到独立的新树
+        new_tree = template.copy()
+        new_tree.name = name
+        new_tree['_bn_default_populated'] = True
+        return new_tree
+    finally:
+        # 立即删除模板树，确保用户看不到它
+        bpy.data.node_groups.remove(template)
+
+
+def replace_empty_tree_with_default(empty_tree):
+    """将空 BuildingStyleTree 替换为默认节点树的副本。
+    模板树临时创建，不暴露给用户。供定时器兜底调用。"""
+    # 创建默认模板的独立副本
+    new_tree = create_default_tree_copy()
+    new_tree.inst_col = None
+    # 切换所有指向空树的引用到新树
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            if area.type == 'NODE_EDITOR':
+                for space in area.spaces:
+                    if space.node_tree == empty_tree:
+                        space.node_tree = new_tree
+    for obj in bpy.data.objects:
+        if hasattr(obj, 'building_props') and obj.building_props:
+            if obj.building_props.building_style == empty_tree:
+                obj.building_props.building_style = new_tree
+    bpy.data.node_groups.remove(empty_tree)
+
+
 class AddNewBuildingStyleOperator(Operator):
     bl_idname = "bn.add_new_building_style"
     bl_label = "Add new building style"
@@ -234,62 +318,17 @@ class AddNewBuildingStyleOperator(Operator):
 
     def execute(self, context):
         from .properties import ObjectProperties
-        from .tree import BuildingStyleTree
-        from .tree import _bl_sort_str as bl_sort
-        from functools import cmp_to_key
-        from mathutils import Vector
 
         obj = context.object
         obj_props: ObjectProperties = obj.building_props
 
-        existing = [t for t in bpy.data.node_groups if t.bl_idname == BuildingStyleTree.bl_idname]
-        if existing:
-            tree = existing[0].copy()
-            tree.inst_col = None
-            tree.name = "BuildingStyle"
+        # 当前面板无树（新建）→ 创建模板树；当前面板已有树（非新建）→ 复制当前树
+        if obj_props.building_style is None:
+            tree = create_default_tree_copy("BuildingStyle")
         else:
-            tree = bpy.data.node_groups.new("BuildingStyle", BuildingStyleTree.bl_idname)
-            panel: bpy.types.Node = tree.nodes.new('bn_PanelNode')
-            floor: bpy.types.Node = tree.nodes.new('bn_FloorNode')
-            facade: bpy.types.Node = tree.nodes.new('bn_FacadeNode')
-            style: bpy.types.Node = tree.nodes.new('bn_BuildingStyleNode')
-            tree.links.new(floor.get_socket('fill', is_input=True), panel.outputs[0])
-            tree.links.new(facade.get_socket('fill', is_input=True), floor.outputs[0])
-            tree.links.new(style.get_socket('facade', is_input=True), facade.outputs[0])
-
-            roof_panel: bpy.types.Node = tree.nodes.new('bn_PanelNode')
-            roof_edge: bpy.types.Node = tree.nodes.new('bn_RoofEdgeNode')
-            roof: bpy.types.Node = tree.nodes.new('bn_RoofNode')
-            # 默认新建的 Building Style 使用 Sloped 屋顶
-            # Blender 程序化赋值不会触发 update_value 回调，需手动触发
-            roof_type_sock = roof.get_socket('roof_type', True)
-            roof_type_sock.value = 'SLOPED'
-            # update_roof_type 需通过类调用，否则会绑定 roof 为 self
-            from .nodes import RoofNode
-            RoofNode.update_roof_type(roof_type_sock, None)
-            roof_mat: bpy.types.Node = tree.nodes.new('bn_RoofMaterialNode')
-            slope_panel: bpy.types.Node = tree.nodes.new('bn_PanelNode')
-            course: bpy.types.Node = tree.nodes.new('bn_RoofCourseNode')
-            slope: bpy.types.Node = tree.nodes.new('bn_RoofSlopeNode')
-            tree.links.new(roof_edge.get_socket('fill', is_input=True), roof_panel.outputs[0])
-            tree.links.new(roof.get_socket('top', is_input=True), roof_edge.outputs[0])
-            tree.links.new(roof.get_socket('material', is_input=True), roof_mat.outputs[0])
-            tree.links.new(course.get_socket('fill', is_input=True), slope_panel.outputs[0])
-            tree.links.new(slope.get_socket('fill', is_input=True), course.outputs[0])
-            tree.links.new(roof.get_socket('courses', is_input=True), slope.outputs[0])
-            tree.links.new(style.get_socket('roof', is_input=True), roof.outputs[0])
-
-            panel.location = Vector((0, 0))
-            floor.location = Vector((250, 0))
-            facade.location = Vector((500, 0))
-            roof_panel.location = Vector((0, -300))
-            roof_edge.location = Vector((250, -300))
-            roof.location = Vector((500, -300))
-            roof_mat.location = Vector((500, -500))
-            slope_panel.location = Vector((0, -700))
-            course.location = Vector((250, -700))
-            slope.location = Vector((500, -700))
-            style.location = Vector((750, -150))
+            tree = obj_props.building_style.copy()
+            tree.name = "BuildingStyle"
+        tree.inst_col = None
         try:
             obj_props.building_style = tree
         finally:
