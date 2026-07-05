@@ -88,6 +88,7 @@ class PanelPanel(Panel):
             except Exception:
                 pass
         col.operator("bn.edit_panel_attributes", text="Set scope").operation = 'set_scope'
+        col.operator("bn.edit_panel_attributes", text="Set base Z").operation = 'set_origin'
 
 
 class ExportPanel(Panel):

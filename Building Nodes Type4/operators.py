@@ -1,5 +1,6 @@
 import bmesh
 import bpy
+from mathutils import Vector
 from bpy.props import EnumProperty, BoolProperty, StringProperty, IntProperty
 from pathlib import Path
 from bpy.types import Operator
@@ -85,6 +86,7 @@ class EditPanelAttributesOperator(Operator):
     def description(cls, context, properties):
         descriptions = {
             'set_scope': "Mark selected points as scope of the panel",
+            'set_origin': "Align the object origin's Z to the selected vertex Z",
         }
         return descriptions[properties.operation]
 
@@ -107,11 +109,26 @@ class EditPanelAttributesOperator(Operator):
             obj.location += glob_center
             for vert in bm.verts:
                 vert.co -= center
-        obj.data.update()
+        elif self.operation == 'set_origin':
+            active_vert = bm.select_history.active
+            if active_vert is not None:
+                target_z = active_vert.co.z
+            else:
+                selected = [v for v in bm.verts if v.select]
+                if not selected:
+                    self.report({'ERROR'}, "No vertex selected")
+                    return {'CANCELLED'}
+                target_z = sum(v.co.z for v in selected) / len(selected)
+            offset_world = Vector((0, 0, target_z * obj.scale.z))
+            offset_world.rotate(obj.rotation_euler)
+            obj.location += offset_world
+            for vert in bm.verts:
+                vert.co.z -= target_z
         for fac_obj in (o for o in bpy.data.objects if o.building_props.building_style):
             props = fac_obj.building_props
             if obj in {panel for panel in props.building_style.inst_col.objects}:
                 props.apply_style()
+        obj.data.update()
         return {'FINISHED'}
 
 
