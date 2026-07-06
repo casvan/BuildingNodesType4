@@ -140,9 +140,9 @@ class EditPanelAttributesOperator(Operator):
             for vert in bm.verts:
                 vert.co -= center
         elif self.operation == 'set_origin':
-            active_vert = bm.select_history.active
-            if active_vert is not None:
-                target_z = active_vert.co.z
+            active = bm.select_history.active
+            if isinstance(active, bmesh.types.BMVert):
+                target_z = active.co.z
             else:
                 selected = [v for v in bm.verts if v.select]
                 if not selected:
