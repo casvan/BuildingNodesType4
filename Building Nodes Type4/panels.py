@@ -2,6 +2,7 @@ import bpy
 import bmesh
 from bpy.types import Panel, Menu
 from .properties import ObjectProperties
+from .operators import calc_panel_size
 
 
 class StyleOperationsMenu(Menu):
@@ -64,31 +65,16 @@ class PanelPanel(Panel):
     def draw(self, context):
         col = self.layout.column()
         obj = context.object
-        # 显示当前选中 mesh 对象的 panel 尺寸（与 PanelNode 逻辑一致：考虑 scope 顶点）
+        # 显示当前选中 mesh 对象的 panel 尺寸（calc_panel_size 处理 Edit/Object 模式 + Is scope）
         if obj and obj.type == 'MESH':
-            try:
-                if obj.mode == 'EDIT':
-                    bm = bmesh.from_edit_mesh(obj.data)
-                    sc_lay = bm.verts.layers.int.get('Is scope')
-                    verts = [v for v in bm.verts if v[sc_lay]] if sc_lay else list(bm.verts)
-                else:
-                    attr = obj.data.attributes.get('Is scope')
-                    verts = [v for v, a in zip(obj.data.vertices, attr.data.values()) if a.value]\
-                        if attr else obj.data.vertices
-                if verts:
-                    min_x = min(v.co.x for v in verts)
-                    max_x = max(v.co.x for v in verts)
-                    min_y = min(v.co.y for v in verts)
-                    max_y = max(v.co.y for v in verts)
-                    min_z = min(v.co.z for v in verts)
-                    max_z = max(v.co.z for v in verts)
-                    row = col.row(align=True)
-                    row.label(text="Size:")
-                    row.label(text=f"W {max_x - min_x:.3f}  H {max_y - min_y:.3f}  D {max_z - min_z:.3f}")
-            except Exception:
-                pass
+            size = calc_panel_size(obj)
+            if size:
+                row = col.row(align=True)
+                row.label(text="Size:")
+                row.label(text=f"W {size[0]:.3f}  H {size[1]:.3f}  D {size[2]:.3f}")
         col.operator("bn.edit_panel_attributes", text="Set scope").operation = 'set_scope'
         col.operator("bn.edit_panel_attributes", text="Set base Z").operation = 'set_origin'
+        col.operator("bn.set_panel_size", text="Set size")
 
 
 class ExportPanel(Panel):

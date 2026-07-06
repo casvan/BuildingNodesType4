@@ -4,6 +4,7 @@ from mathutils import Vector
 from bpy.props import EnumProperty, BoolProperty, StringProperty, IntProperty
 from pathlib import Path
 from bpy.types import Operator
+from typing import Optional
 
 
 class EditSocketsOperator(Operator):
@@ -75,6 +76,35 @@ class EditSocketsOperator(Operator):
         self.layout.prop(self, 'new_socket_name')
 
 
+def calc_panel_size(obj) -> Optional[tuple[float, float, float]]:
+    """计算 mesh 对象的 panel 尺寸（W, H, D），基于 'Is scope' 顶点 bounding box。
+    逻辑与 PanelPanel.draw 中的尺寸计算一致。
+    返回 (width_x, height_y, depth_z) 或 None（非 MESH / 无顶点时）。
+    """
+    if not obj or obj.type != 'MESH':
+        return None
+    try:
+        if obj.mode == 'EDIT':
+            bm = bmesh.from_edit_mesh(obj.data)
+            sc_lay = bm.verts.layers.int.get('Is scope')
+            verts = [v for v in bm.verts if v[sc_lay]] if sc_lay else list(bm.verts)
+        else:
+            attr = obj.data.attributes.get('Is scope')
+            verts = [v for v, a in zip(obj.data.vertices, attr.data.values()) if a.value]\
+                if attr else obj.data.vertices
+        if not verts:
+            return None
+        min_x = min(v.co.x for v in verts)
+        max_x = max(v.co.x for v in verts)
+        min_y = min(v.co.y for v in verts)
+        max_y = max(v.co.y for v in verts)
+        min_z = min(v.co.z for v in verts)
+        max_z = max(v.co.z for v in verts)
+        return (max_x - min_x, max_y - min_y, max_z - min_z)
+    except Exception:
+        return None
+
+
 class EditPanelAttributesOperator(Operator):
     bl_idname = "bn.edit_panel_attributes"
     bl_label = "Edit panel attributes"
@@ -129,6 +159,63 @@ class EditPanelAttributesOperator(Operator):
             if obj in {panel for panel in props.building_style.inst_col.objects}:
                 props.apply_style()
         obj.data.update()
+        return {'FINISHED'}
+
+
+class SetPanelSizeOperator(Operator):
+    bl_idname = "bn.set_panel_size"
+    bl_label = "Set panel size"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    width: bpy.props.FloatProperty(name="Width (X)", min=0.001)
+    height: bpy.props.FloatProperty(name="Height (Y)", min=0.001)
+    depth: bpy.props.FloatProperty(name="Depth (Z)", min=0.001)
+
+    @classmethod
+    def poll(cls, context):
+        return bool(context.object and context.object.type == 'MESH')
+
+    def invoke(self, context, event):
+        obj = context.object
+        size = calc_panel_size(obj)
+        if size:
+            self.width, self.height, self.depth = size
+        return context.window_manager.invoke_props_dialog(self)
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(self, 'width')
+        layout.prop(self, 'height')
+        layout.prop(self, 'depth')
+
+    def execute(self, context):
+        obj = context.object
+        size = calc_panel_size(obj)
+        if not size:
+            self.report({'ERROR'}, "Cannot determine current size")
+            return {'CANCELLED'}
+        cur_w, cur_h, cur_d = size
+        if cur_w < 1e-6 or cur_h < 1e-6 or cur_d < 1e-6:
+            self.report({'ERROR'}, "Current size has zero dimension")
+            return {'CANCELLED'}
+        scale = Vector((self.width / cur_w, self.height / cur_h, self.depth / cur_d))
+        if obj.mode == 'EDIT':
+            bm = bmesh.from_edit_mesh(obj.data)
+            for v in bm.verts:
+                v.co.x *= scale.x
+                v.co.y *= scale.y
+                v.co.z *= scale.z
+            bmesh.update_edit_mesh(obj.data, destructive=False)
+        else:
+            mesh = obj.data
+            for v in mesh.vertices:
+                v.co.x *= scale.x
+                v.co.y *= scale.y
+                v.co.z *= scale.z
+        for fac_obj in (o for o in bpy.data.objects if o.building_props.building_style):
+            props = fac_obj.building_props
+            if obj in {panel for panel in props.building_style.inst_col.objects}:
+                props.apply_style()
         return {'FINISHED'}
 
 
