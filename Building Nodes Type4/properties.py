@@ -16,6 +16,7 @@ class ObjectProperties(bpy.types.PropertyGroup):
             self.error = ''
         else:
             self.building_style.show_in_areas(True)
+            self._invalidate_apply_cache()
             try:
                 self.building_style.apply(self.id_data)
             except Exception as e:
@@ -34,6 +35,7 @@ class ObjectProperties(bpy.types.PropertyGroup):
         if mod is not None:
             mod.show_viewport = self.realtime
             if self.realtime:
+                self._invalidate_apply_cache()
                 self.building_style.apply(self.id_data)
 
     def update_show_in_render(self, context):
@@ -44,6 +46,7 @@ class ObjectProperties(bpy.types.PropertyGroup):
     def update_use_lod(self, context):
         mod = self.get_modifier()
         if mod is not None and self.building_style and self.realtime:
+            self._invalidate_apply_cache()
             self.building_style.apply(self.id_data)
 
     building_style: bpy.props.PointerProperty(
@@ -61,11 +64,32 @@ class ObjectProperties(bpy.types.PropertyGroup):
         default=False, name="Use LOD", description="Use LOD models instead of full detail models",
         update=update_use_lod)
 
+    def _invalidate_apply_cache(self):
+        if '_bn_applied_rev' in self.id_data:
+            del self.id_data['_bn_applied_rev']
+
+    def apply_needed(self) -> bool:
+        """判断是否需要重建：树版本或模式变化才重建，重复事件直接跳过"""
+        tree = self.building_style
+        if tree is None:
+            return False
+        obj = self.id_data
+        if obj.get('_bn_applied_rev') != tree.get('_bn_rev', 0):
+            return True
+        applied_mode = obj.get('_bn_applied_mode', 'OBJECT')
+        if applied_mode == obj.mode:
+            return False  # 模式未变且无变化 → 跳过
+        if obj.mode == 'EDIT':
+            return False  # 进入 Edit：网格与上次构建相同
+        # 退出 Edit：仅当存在其他修改器影响结果时才需重建
+        return self.get_modifier() is not None and len(obj.modifiers) > 1
+
     def apply_style(self):
+        if not self.apply_needed():
+            return
+        can_be_updated = self.building_style and self.realtime
         if self.id_data.mode == 'EDIT':
-            can_be_updated = self.building_style and self.realtime and self.show_in_edit_mode
-        else:
-            can_be_updated = self.building_style and self.realtime
+            can_be_updated = can_be_updated and self.show_in_edit_mode
         if can_be_updated:
             try:
                 self.building_style.apply(self.id_data)

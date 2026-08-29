@@ -32,6 +32,9 @@ class ObjectPanel(Panel):
 
     def draw(self, context):
         col = self.layout.column()
+        # 全局实时刷新开关：关闭后冻结所有建筑（活动对象除外）的自动重建
+        col.prop(context.scene, 'bn_realtime_refresh',
+                 icon='PLAY' if context.scene.bn_realtime_refresh else 'PAUSE')
         obj = context.object
         if obj:
             if obj.building_props.error:

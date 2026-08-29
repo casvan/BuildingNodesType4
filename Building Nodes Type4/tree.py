@@ -55,6 +55,7 @@ class BuildingStyleTree(NodeTree):
     def update(self):
         BuildingStyleTree.was_changes = True
         self.was_changed = True
+        self['_bn_rev'] = self.get('_bn_rev', 0) + 1
         self.check_reroutes_sockets()
 
     def check_reroutes_sockets(self):
@@ -110,7 +111,7 @@ class BuildingStyleTree(NodeTree):
             # to get the actual wall positions for building generation.
             gn_mod = obj_props.get_modifier()
             eval_bm = None
-            if gn_mod and obj.mode != 'EDIT':
+            if gn_mod and len(obj.modifiers) > 1 and obj.mode != 'EDIT':
                 was_enabled = gn_mod.show_viewport
                 gn_mod.show_viewport = False
                 try:
@@ -187,6 +188,10 @@ class BuildingStyleTree(NodeTree):
             # Mark that we just applied: depsgraph events from our own writes
             # should be consumed and not re-trigger a rebuild
             obj['_bn_just_applied'] = True
+            # Record the applied revision & mode so redundant applies
+            # (mode switches, repeated depsgraph events) can be skipped
+            obj['_bn_applied_rev'] = self.get('_bn_rev', 0)
+            obj['_bn_applied_mode'] = obj.mode
         finally:
             if '_bn_applying' in obj:
                 del obj['_bn_applying']
@@ -413,6 +418,8 @@ class BuildingStyleTree(NodeTree):
                     sock.is_deprecated = not hasattr(node.output_template, key)
 
     def show_in_areas(self, is_to_show):
+        target = self if is_to_show else None
         for area in bpy.context.screen.areas:
             if area.ui_type == BuildingStyleTree.bl_idname:
-                area.spaces[0].node_tree = self if is_to_show else None
+                if area.spaces[0].node_tree is not target:
+                    area.spaces[0].node_tree = target

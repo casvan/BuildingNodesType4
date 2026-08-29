@@ -139,6 +139,7 @@ def update_active_object(scene, depsgraph=None):
                         affected_trees.add(props.building_style)
             if affected_trees and not consume_guard:
                 for tree in affected_trees:
+                    tree['_bn_rev'] = tree.get('_bn_rev', 0) + 1
                     tree.was_changed = True
                 BuildingStyleTree.was_changes = True
 
@@ -155,7 +156,8 @@ def update_active_object(scene, depsgraph=None):
     except KeyError:
         scene['active_obj'] = obj
 
-    # update active object
+    # update active object —— 活动对象（当前正在编辑的建筑）始终刷新，
+    # 其余建筑由定时器按全局开关控制
     if obj is None:
         return
     obj_props = obj.building_props
@@ -182,11 +184,19 @@ def update_tree_timer(*args):
                     replace_empty_tree_with_default(tree)
                 except Exception:
                     traceback.print_exc()
+    refresh_on = getattr(bpy.context.scene, 'bn_realtime_refresh', True)
     if BuildingStyleTree.was_changes:
+        active_obj = bpy.context.object
         update_trees = []
         for obj in bpy.context.scene.objects:
             obj_props = obj.building_props
             if obj_props.building_style and obj_props.building_style.was_changed and obj_props.realtime:
+                if not refresh_on and obj != active_obj:
+                    continue  # 冻结时仅活动对象继续刷新
+                if not obj_props.apply_needed():
+                    # 已由直接路径构建，仅需复位标志
+                    update_trees.append(obj_props.building_style)
+                    continue
                 try:
                     obj_props.building_style.apply(obj)
                 except Exception as e:
@@ -198,7 +208,9 @@ def update_tree_timer(*args):
                     update_trees.append(obj_props.building_style)
         for tree in update_trees:
             tree.was_changed = False
-        BuildingStyleTree.was_changes = False
+        if refresh_on:
+            # 冻结时保留 was_changes，解冻后自动补刷积压的建筑
+            BuildingStyleTree.was_changes = False
     return 0.01
 
 
@@ -261,6 +273,11 @@ def register():
     _ni_module.nodeitems_utils.register_node_categories('CUSTOM_NODES', get_node_categories())
     bpy.types.Object.building_props = bpy.props.PointerProperty(type=_props_module.ObjectProperties)
     bpy.types.Scene.bn_export_settings = bpy.props.PointerProperty(type=_props_module.ExportSettings)
+    bpy.types.Scene.bn_realtime_refresh = bpy.props.BoolProperty(
+        name="Realtime Refresh",
+        description="Automatically rebuild building styles when meshes or node trees change. "
+                    "Disable to freeze all buildings except the active object while editing other geometry",
+        default=True)
     bpy.app.handlers.depsgraph_update_post.append(update_active_object)
     bpy.app.handlers.load_post.append(update_tree_timer)
     bpy.app.timers.register(update_tree_timer, persistent=True)
@@ -294,6 +311,8 @@ def unregister():
         del bpy.types.Object.building_props
     if hasattr(bpy.types.Scene, 'bn_export_settings'):
         del bpy.types.Scene.bn_export_settings
+    if hasattr(bpy.types.Scene, 'bn_realtime_refresh'):
+        del bpy.types.Scene.bn_realtime_refresh
     try:
         _ni_module.nodeitems_utils.unregister_node_categories('CUSTOM_NODES')
     except KeyError:
@@ -302,9 +321,10 @@ def unregister():
         bpy.types.VIEW3D_MT_make_links.remove(transfer_data_menu)
 
     for cls in reversed(list(_classes)):
-        real_cls = cls.__bases__[0].bl_rna_get_subclass_py(cls.__name__)
-        if real_cls is not None:
-            bpy.utils.unregister_class(real_cls)
+        try:
+            bpy.utils.unregister_class(cls)
+        except RuntimeError:
+            pass
 
 
 if __name__ == "__main__":

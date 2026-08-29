@@ -23,24 +23,41 @@ class GeometryTreeInterface:
             mod.node_group[self.VERSION_KEY] = self.VERSION
             self.update_modifier_interface()
 
+    def _set_input_value(self, socket_name: str, value):
+        """Set a modifier input value.
+
+        Blender 5.x: NodesModifier no longer supports ID properties; inputs are
+        exposed via mod.properties.inputs.<identifier>.value. Blender 4.x and
+        older keep the ID-property API mod[identifier] = value.
+        """
+        identifier = self._tree_inputs(self._mod.node_group)[socket_name].identifier
+        props = getattr(self._mod, 'properties', None)
+        if props is not None:
+            inp = getattr(props.inputs, identifier, None)
+            if inp is None:
+                raise ValueError(f'Modifier input "{socket_name}" ({identifier}) not found')
+            inp.value = value
+        else:
+            self._mod[identifier] = value
+
     def set_points(self, obj: bpy.types.Object):
-        self._mod[self._tree_inputs(self._mod.node_group)['Object'].identifier] = obj
+        self._set_input_value('Object', obj)
 
     def set_roof(self, obj: bpy.types.Object):
-        self._mod[self._tree_inputs(self._mod.node_group)['Roof'].identifier] = obj
+        self._set_input_value('Roof', obj)
 
     def set_instances(self, col: bpy.types.Collection):
-        self._mod[self._tree_inputs(self._mod.node_group)['Collection'].identifier] = col
+        self._set_input_value('Collection', col)
 
     def set_lod_instances(self, col: bpy.types.Collection):
         if col:
-            self._mod[self._tree_inputs(self._mod.node_group)['LOD Collection'].identifier] = col
+            self._set_input_value('LOD Collection', col)
 
     def set_use_lod(self, use_lod: bool):
-        self._mod[self._tree_inputs(self._mod.node_group)['Use LOD'].identifier] = use_lod
+        self._set_input_value('Use LOD', use_lod)
 
     def set_realize_instances(self, realize: bool):
-        self._mod[self._tree_inputs(self._mod.node_group)['Realize Instances'].identifier] = realize
+        self._set_input_value('Realize Instances', realize)
 
     @classmethod
     def is_hostage_tree(cls, tree) -> bool:
@@ -205,14 +222,24 @@ class GeometryTreeInterface:
             'Instance Index': "Wall index"
         }
         
+        props = getattr(self._mod, 'properties', None)
+
         for name, attr_name in attr_map.items():
             if name in inputs:
                 item = inputs[name]
                 identifier = item.identifier if hasattr(item, 'identifier') else name
-                
+
                 try:
-                    self._mod[f"{identifier}_use_attribute"] = True
-                    self._mod[f"{identifier}_attribute_name"] = attr_name
+                    if props is not None:
+                        # Blender 5.x: real RNA input with type/attribute_name
+                        inp = getattr(props.inputs, identifier, None)
+                        if inp is not None:
+                            inp.type = 'ATTRIBUTE'
+                            inp.attribute_name = attr_name
+                    else:
+                        # Blender 4.x: ID-property API
+                        self._mod[f"{identifier}_use_attribute"] = True
+                        self._mod[f"{identifier}_attribute_name"] = attr_name
                 except (TypeError, AttributeError):
                     pass
 
