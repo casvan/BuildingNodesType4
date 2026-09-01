@@ -107,34 +107,51 @@ for _mod in [
 # ============================================================
 # Handler Functions
 # ============================================================
+_last_modes = {}  # obj.name -> mode, used to detect mode-switch events
+_timer_tick = 0   # timer tick counter for rate-limiting the fallback check
+
+
 @persistent
 def update_active_object(scene, depsgraph=None):
+    obj = bpy.context.object
+
+    # Detect active-object mode switch: entering/exiting EDIT mode fires
+    # depsgraph events with is_updated_geometry=True even though nothing
+    # changed — those must not mark trees as changed (would cause a
+    # full rebuild on every Tab press)
+    mode_switched = False
+    if obj is not None:
+        mode_switched = _last_modes.get(obj.name) != obj.mode
+        _last_modes[obj.name] = obj.mode
+
     # When upstream modifiers change the mesh geometry, mark the building
     # style tree as needing rebuild so the timer picks it up automatically
     if depsgraph is not None and hasattr(depsgraph, 'updates'):
-        has_geo_update = False
+        geo_ids = set()
         for update in depsgraph.updates:
             if update.is_updated_geometry:
                 uid = update.id
-                if isinstance(uid, bpy.types.Object) and uid.type == 'MESH':
-                    has_geo_update = True
-                    break
+                if isinstance(uid, bpy.types.Object):
+                    if uid.type == 'MESH':
+                        geo_ids.add(uid.name)
                 elif isinstance(uid, bpy.types.Mesh):
-                    has_geo_update = True
-                    break
-        if has_geo_update:
+                    geo_ids.add(uid.name)
+        if mode_switched and obj is not None:
+            # Drop the fake geometry updates produced by the mode switch itself
+            geo_ids -= {obj.name, obj.data.name if obj.type == 'MESH' else ''}
+        if geo_ids:
             # If any object has _bn_just_applied, this depsgraph event is
             # from our own apply() mesh writes — skip marking to avoid
             # ping-pong between multiple building style objects
             from .tree import BuildingStyleTree
             consume_guard = False
             affected_trees = set()
-            for obj in bpy.data.objects:
-                if '_bn_just_applied' in obj:
-                    del obj['_bn_just_applied']
+            for scene_obj in bpy.context.scene.objects:
+                if '_bn_just_applied' in scene_obj:
+                    del scene_obj['_bn_just_applied']
                     consume_guard = True
-                if obj.type == 'MESH':
-                    props = obj.building_props
+                if scene_obj.type == 'MESH':
+                    props = scene_obj.building_props
                     if props and props.building_style:
                         affected_trees.add(props.building_style)
             if affected_trees and not consume_guard:
@@ -142,8 +159,6 @@ def update_active_object(scene, depsgraph=None):
                     tree['_bn_rev'] = tree.get('_bn_rev', 0) + 1
                     tree.was_changed = True
                 BuildingStyleTree.was_changes = True
-
-    obj = bpy.context.object
 
     # change active object event, update tree property of Building tree editors
     try:
@@ -173,17 +188,21 @@ def update_active_object(scene, depsgraph=None):
 
 def update_tree_timer(*args):
     from .tree import BuildingStyleTree
+    global _timer_tick
     if args: return None
-    # 兜底：检测非 header 路径创建的空 BuildingStyleTree
-    for tree in list(bpy.data.node_groups):
-        if tree.bl_idname == BuildingStyleTree.bl_idname:
-            if len(tree.nodes) == 0 and '_bn_default_populated' not in tree:
-                tree['_bn_default_populated'] = True
-                from .operators import replace_empty_tree_with_default
-                try:
-                    replace_empty_tree_with_default(tree)
-                except Exception:
-                    traceback.print_exc()
+    # 兜底：检测非 header 路径创建的空 BuildingStyleTree（限频 ~1s 一次，
+    # 避免定时器每 tick 都遍历全部 node_groups）
+    _timer_tick += 1
+    if _timer_tick % 100 == 0:
+        for tree in list(bpy.data.node_groups):
+            if tree.bl_idname == BuildingStyleTree.bl_idname:
+                if len(tree.nodes) == 0 and '_bn_default_populated' not in tree:
+                    tree['_bn_default_populated'] = True
+                    from .operators import replace_empty_tree_with_default
+                    try:
+                        replace_empty_tree_with_default(tree)
+                    except Exception:
+                        traceback.print_exc()
     refresh_on = getattr(bpy.context.scene, 'bn_realtime_refresh', True)
     if BuildingStyleTree.was_changes:
         active_obj = bpy.context.object
@@ -217,6 +236,7 @@ def update_tree_timer(*args):
 @persistent
 def update_file(scene):
     from .tree import BuildingStyleTree
+    _last_modes.clear()
     for tree in (t for t in bpy.data.node_groups if t.bl_idname == BuildingStyleTree.bl_idname):
         try:
             tree.update_sockets()
